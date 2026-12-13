@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-floating-promises */
+/* eslint-disable @typescript-eslint/no-unsafe-argument */
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
@@ -21,7 +22,6 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import api from "@/lib/axios";
-import AdminNavigation from "../AdminNavigation";
 
 interface ApiBlog {
   id: string;
@@ -57,7 +57,7 @@ export default function AdminBlogsPage() {
     blog: ApiBlog;
   } | null>(null);
 
-  // Redirect if not admin/superadmin
+// Redirect if not admin/superadmin
   useEffect(() => {
     if (
       !isLoading &&
@@ -174,10 +174,9 @@ export default function AdminBlogsPage() {
 
   return (
     <div className="flex min-h-screen bg-linear-to-br from-[#0b1220] to-[#060b16] text-white">
-      <AdminNavigation active="blogs" mobileMenu={false} />
-
-      <main className="flex w-full flex-col px-4 pt-20 pb-8 sm:px-6 lg:ml-64 lg:pt-8 xl:px-8 2xl:ml-72 2xl:px-10 2xl:pt-10">
+      <main className="flex w-full flex-col items-center justify-center px-4 pt-20 pb-8 sm:px-6 lg:ml-64 lg:pt-8 xl:px-8 2xl:ml-72 2xl:px-10 2xl:pt-10">
         {/* Header */}
+
         <div className="mb-8">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -186,12 +185,12 @@ export default function AdminBlogsPage() {
                 Blog Management
               </h1>
               <p className="mt-1 text-white/60">
-                {blogs.length} total · {pendingCount} pending · {acceptedCount}{" "}
-                accepted
+                {blogs.length} total · {pendingCount} pending · {acceptedCount} accepted
               </p>
             </div>
 
             {/* Search */}
+
             <div className="relative w-full sm:w-72">
               <Search
                 className="absolute top-1/2 left-3 -translate-y-1/2 text-gray-500"
@@ -206,31 +205,32 @@ export default function AdminBlogsPage() {
               />
             </div>
           </div>
-
-          {/* Filter Tabs */}
-          <div className="mt-4 flex gap-2">
-            {(["all", "pending", "accepted"] as FilterType[]).map((f) => (
-              <button
-                key={f}
-                onClick={() => setFilter(f)}
-                className={`rounded-lg px-4 py-2 text-xs font-bold tracking-wide uppercase transition-all ${
-                  filter === f
-                    ? "bg-blue-600 text-white shadow-lg shadow-blue-600/30"
-                    : "bg-white/5 text-white/60 hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                {f}
-                {f === "pending" && pendingCount > 0 && (
-                  <span className="ml-1.5 rounded-full bg-yellow-500/20 px-1.5 py-0.5 text-[10px] text-yellow-400">
-                    {pendingCount}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
         </div>
 
-        {/* Blog List */}
+        {/* Filter Tabs */}
+
+        <div className="mt-4 flex gap-2">
+          {["all", "pending", "accepted"] as FilterType[]}.map((f) => (
+            <button
+              key={f}
+              onClick={() => setFilter(f)}
+              className={`rounded-lg px-4 py-2 text-xs font-bold tracking-wide uppercase transition-all ${
+                filter === f
+                  ? "bg-blue-600 text-white shadow-lg shadow-blue-600/30"
+                  : "bg-white/5 text-white/60 hover:bg-white/10 hover:text-white"`
+              }`}
+            >
+              {f}
+              {f === "pending" && pendingCount > 0 && (
+                <span className="ml-1.5 rounded-full bg-yellow-500/20 px-1.5 py-0.5 text-[10px] text-yellow-400">
+                  {pendingCount}
+                </span>
+              )}
+            </button>
+          ))
+        </div>
+</        {/* Blog List */}
+
         {loading ? (
           <div className="space-y-3">
             {[...Array(5)].map((_, i) => (
@@ -253,8 +253,10 @@ export default function AdminBlogsPage() {
                 className="overflow-hidden rounded-2xl border border-white/10 bg-white/5 backdrop-blur-md transition-all hover:border-white/20"
               >
                 {/* Blog Row */}
+
                 <div className="flex flex-col gap-3 px-4 py-4 sm:px-6 md:flex-row md:items-center md:gap-4">
                   {/* Status Badge */}
+
                   <div className="flex-shrink-0">
                     {blog.isAccepted ? (
                       <span className="inline-flex items-center gap-1 rounded-full border border-green-500/30 bg-green-500/20 px-2.5 py-1 text-[10px] font-bold text-green-400 uppercase">
@@ -266,10 +268,11 @@ export default function AdminBlogsPage() {
                         <Clock size={12} />
                         Pending
                       </span>
-                    )}
+                    )
                   </div>
 
                   {/* Title & Meta */}
+
                   <div className="min-w-0 flex-1">
                     <h3 className="truncate text-sm font-bold text-white sm:text-base">
                       {blog.title}
@@ -295,8 +298,10 @@ export default function AdminBlogsPage() {
                   </div>
 
                   {/* Actions */}
+
                   <div className="flex flex-wrap items-center gap-2">
                     {/* Expand/Preview Inline */}
+
                     <button
                       onClick={() =>
                         setExpandedId(expandedId === blog.id ? null : blog.id)
@@ -311,6 +316,7 @@ export default function AdminBlogsPage() {
                     </button>
 
                     {/* Full Preview (open blog page) */}
+
                     <Link
                       href={
                         blog.isAccepted
@@ -324,6 +330,7 @@ export default function AdminBlogsPage() {
                     </Link>
 
                     {/* Edit (only for pending) */}
+
                     {!blog.isAccepted && (
                       <Link
                         href={`/dashboard/edit_blog/${blog.id}`}
@@ -335,6 +342,7 @@ export default function AdminBlogsPage() {
                     )}
 
                     {/* Approve (only for pending) */}
+
                     {!blog.isAccepted && (
                       <button
                         onClick={() => setDialog({ type: "approve", blog })}
@@ -345,12 +353,13 @@ export default function AdminBlogsPage() {
                           <div className="h-3 w-3 animate-spin rounded-full border border-green-400/30 border-t-green-400" />
                         ) : (
                           <CheckCircle size={14} />
-                        )}
+                        )
                         Approve
                       </button>
                     )}
 
                     {/* Reject (only for pending) */}
+
                     {!blog.isAccepted && (
                       <button
                         onClick={() => setDialog({ type: "reject", blog })}
@@ -361,12 +370,13 @@ export default function AdminBlogsPage() {
                           <div className="h-3 w-3 animate-spin rounded-full border border-red-400/30 border-t-red-400" />
                         ) : (
                           <XCircle size={14} />
-                        )}
+                        )
                         Reject
                       </button>
                     )}
 
                     {/* Delete (for accepted) */}
+
                     {blog.isAccepted && (
                       <button
                         onClick={() => setDialog({ type: "delete", blog })}
@@ -377,7 +387,7 @@ export default function AdminBlogsPage() {
                           <div className="h-3 w-3 animate-spin rounded-full border border-red-400/30 border-t-red-400" />
                         ) : (
                           <Trash2 size={14} />
-                        )}
+                        )
                         Delete
                       </button>
                     )}
@@ -385,6 +395,7 @@ export default function AdminBlogsPage() {
                 </div>
 
                 {/* Expanded Preview */}
+
                 {expandedId === blog.id && (
                   <div className="border-t border-white/10 bg-white/[0.02] px-4 py-4 sm:px-6">
                     <p className="mb-2 text-[10px] font-bold tracking-widest text-gray-500 uppercase">
@@ -406,12 +417,13 @@ export default function AdminBlogsPage() {
         )}
 
         {/* ── Confirmation Dialog ── */}
+
         {dialog && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
             <div className="mx-4 w-full max-w-md rounded-2xl border border-white/10 bg-[#0f1729] p-6 shadow-2xl">
               <div className="mb-4 flex items-center gap-3">
                 <div
-                  className={`flex h-10 w-10 items-center justify-center rounded-full ${
+                  className={`flex h-10 w-10 items-center justify-center rounded-flow ${
                     dialog.type === "approve"
                       ? "bg-green-500/20"
                       : "bg-red-500/20"
@@ -442,16 +454,17 @@ export default function AdminBlogsPage() {
                   <>
                     Are you sure you want to approve{" "}
                     <span className="font-semibold text-white">
-                      &quot;{dialog.blog.title}&quot;
+                      "{dialog.blog.title}"
                     </span>
                     ? It will be visible to all users.
                   </>
                 ) : (
                   <>
                     Are you sure you want to{" "}
-                    {dialog.type === "reject" ? "reject" : "delete"}{" "}
+                    {dialog.type === "reject" ? "reject" : "delete"}
+                    {" "}
                     <span className="font-semibold text-white">
-                      &quot;{dialog.blog.title}&quot;
+                      "{dialog.blog.title}"
                     </span>
                     ? This will permanently remove the blog.
                   </>
@@ -476,14 +489,13 @@ export default function AdminBlogsPage() {
                 <button
                   onClick={() => {
                     if (dialog.type === "approve") handleApprove(dialog.blog);
-                    else if (dialog.type === "reject")
-                      handleReject(dialog.blog);
+                    else if (dialog.type === "reject") handleReject(dialog.blog);
                     else handleDelete(dialog.blog);
                   }}
                   className={`rounded-lg px-4 py-2 text-sm font-semibold transition-all ${
                     dialog.type === "approve"
                       ? "bg-green-600 text-white hover:bg-green-700"
-                      : "bg-red-600 text-white hover:bg-red-700"
+                      : "bg-red-600 text-white hover:bg-red-700"`
                   }`}
                 >
                   {dialog.type === "approve"

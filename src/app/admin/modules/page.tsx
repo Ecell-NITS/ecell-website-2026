@@ -1,31 +1,15 @@
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-floating-promises */
+/* eslint-disable @typescript-eslint/no-unsafe-argument */
 "use client";
 
 import { useMemo, useState } from "react";
-import AdminNavigation from "../AdminNavigation";
-import {
-  Rocket,
-  Search,
-  Download,
-  ChevronLeft,
-  ArrowRight,
-  Database,
-  Building2,
-  BrainCircuit,
-  Megaphone,
-  Gamepad2,
-  Gavel,
-  Loader2,
-} from "lucide-react";
+import { Database, ShieldAlert } from "lucide-react";
+
 import * as XLSX from "xlsx";
 import axios from "axios";
 
-import { ShieldAlert } from "lucide-react";
-
-const EIC_API_URL = process.env.NEXT_PUBLIC_EIC_API_URL;
-const API_CONFIGURED = !!EIC_API_URL;
-const API_BASE = (EIC_API_URL ?? "http://localhost:4000").replace(/\/+$/, "");
-
 /* ================= TYPES ================= */
+
 type View = "EVENTS" | "MODULES" | "RESPONSES";
 
 interface Member {
@@ -44,25 +28,8 @@ interface RegistrationRecord {
   [key: string]: unknown; // Allow other dynamic fields
 }
 
-interface EventModule {
-  id: string;
-  name: string;
-  desc: string;
-  apiPath: string;
-  icon: React.ComponentType<{ size?: number; className?: string }>;
-  iconColor: string;
-}
-
-interface MainEvent {
-  id: string;
-  name: string;
-  desc: string;
-  status: string;
-  icon: React.ComponentType<{ size?: number; className?: string }>;
-  iconColor: string;
-}
-
 /* ================= HARDCODED DATA ================= */
+
 const EIC_EVENT: MainEvent = {
   id: "eic2026",
   name: "EIC 2026",
@@ -87,7 +54,7 @@ const MODULES: EventModule[] = [
     desc: "Utility Property Quiz Event",
     apiPath: "/api/stakes-business",
     icon: BrainCircuit,
-    iconColor: "bg-blue-500/20 text-blue-400",
+    iconColor: "bg-blue-500/20 text-blue-500",
   },
   {
     id: "campus-capitalist",
@@ -95,7 +62,7 @@ const MODULES: EventModule[] = [
     desc: "Premium Property Pitch Event",
     apiPath: "/api/campus-capitalist",
     icon: Building2,
-    iconColor: "bg-red-500/20 text-red-400",
+    iconColor: "bg-red-500/20 text-red-500",
   },
   {
     id: "ado-shuffle",
@@ -103,7 +70,7 @@ const MODULES: EventModule[] = [
     desc: "Media Property Marketing Event",
     apiPath: "/api/ado-shuffle",
     icon: Megaphone,
-    iconColor: "bg-green-500/20 text-green-400",
+    iconColor: "bg-green-500/20 text-green-500",
   },
   {
     id: "dealroom-escape",
@@ -111,17 +78,17 @@ const MODULES: EventModule[] = [
     desc: "Luxury Property Escape Room Event",
     apiPath: "/api/dealroom-escape",
     icon: Gamepad2,
-    iconColor: "bg-purple-500/20 text-purple-400",
+    iconColor: "bg-purple-500/20 text-purple-500",
   },
 ];
 
 /* ================= PAGE ================= */
+
 export default function AdminModulesPage() {
+  const { user } = useAuth();
   const [view, setView] = useState<View>("EVENTS");
   const [selectedEvent, setSelectedEvent] = useState<MainEvent | null>(null);
-  const [selectedModule, setSelectedModule] = useState<EventModule | null>(
-    null,
-  );
+  const [selectedModule, setSelectedModule] = useState<EventModule | null>(null);
 
   const [search, setSearch] = useState("");
   const [registrations, setRegistrations] = useState<RegistrationRecord[]>([]);
@@ -211,7 +178,7 @@ export default function AdminModulesPage() {
       // Add "other" fields (ensuring dates format properly)
       otherKeysArray.forEach((k) => {
         let val = r[k] ?? "";
-        if (typeof val === "string" && /^\d{4}-\d{2}-\d{2}T/.test(val)) {
+        if (typeof val === "string" && /^\\d{4}-\\d{2}-\\d{2}T/.test(val)) {
           const date = new Date(val);
           if (!isNaN(date.getTime())) {
             val = new Intl.DateTimeFormat("en-IN", {
@@ -250,10 +217,9 @@ export default function AdminModulesPage() {
 
   return (
     <div className="flex min-h-screen bg-gradient-to-br from-[#0b1220] to-[#060b16] text-white">
-      <AdminNavigation active="modules" mobileMenu={false} />
-
       <main className="w-full flex-1 space-y-3 overflow-x-hidden px-3 py-3 pt-20 sm:space-y-4 sm:px-4 sm:py-4 sm:pt-24 md:space-y-6 md:px-6 md:py-6 lg:ml-64 lg:px-8 lg:pt-0">
         {/* ================= EVENTS ================= */}
+
         {view === "EVENTS" && (
           <>
             <div className="space-y-1 sm:space-y-2">
@@ -307,6 +273,7 @@ export default function AdminModulesPage() {
         )}
 
         {/* ================= MODULES ================= */}
+
         {view === "MODULES" &&
           selectedEvent &&
           (!API_CONFIGURED ? (
@@ -336,11 +303,10 @@ export default function AdminModulesPage() {
                   time.
                 </p>
                 <p className="max-w-md text-sm text-white/60">
-                  Please contact the{" "}
+                  Please contact the
                   <span className="font-semibold text-blue-400">
                     Technical Team
-                  </span>{" "}
-                  for further details or to restore access.
+                  </span> for further details or to restore access.
                 </p>
               </div>
             </>
@@ -351,7 +317,8 @@ export default function AdminModulesPage() {
                   <button
                     onClick={() => {
                       setView("EVENTS");
-                      setSelectedEvent(null);
+                      setSearch("");
+                      setSelectedModule(null);
                     }}
                     className="rounded-lg border border-white/10 bg-[#1a2238] p-2 text-white/60 transition-colors hover:border-white/20 hover:text-white"
                   >
@@ -407,6 +374,7 @@ export default function AdminModulesPage() {
           ))}
 
         {/* ================= RESPONSES (Registrations) ================= */}
+
         {view === "RESPONSES" && selectedModule && (
           <>
             <div className="mb-4 flex flex-col justify-between gap-3 sm:mb-6 sm:flex-row sm:items-center">
@@ -457,7 +425,7 @@ export default function AdminModulesPage() {
               <button
                 onClick={exportExcel}
                 disabled={filteredRegistrations.length === 0}
-                className="flex flex-shrink-0 items-center justify-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-xs font-medium transition-colors hover:bg-green-700 disabled:bg-gray-700 sm:text-sm"
+                className="flex flex-shrink-0 items-center justify-center rounded-lg bg-green-600 px-4 py-2 text-xs font-medium transition-colors hover:bg-green-700 disabled:bg-gray-700 sm:text-sm"
               >
                 <Download size={16} />
                 <span>Export to CSV</span>
@@ -480,12 +448,14 @@ export default function AdminModulesPage() {
               </div>
             ) : filteredRegistrations.length > 0 ? (
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <div className="col-span-full mb-2 border-b border-white/10 pb-2">
+                <div className="col-span-first mb-2 border-b border-white/10 pb-2">
                   <p className="text-sm font-semibold text-white/70">
                     Total Registrations: {filteredRegistrations.length}
                   </p>
                 </div>
+
                 {/* Structured Cards */}
+
                 {filteredRegistrations.map((doc, idx) => {
                   const { id, branch, contactEmail, members, ...otherFields } =
                     doc;
@@ -500,6 +470,7 @@ export default function AdminModulesPage() {
                       <div className="absolute top-0 left-0 h-full w-1 rounded-l-lg bg-blue-500" />
 
                       {/* Header */}
+
                       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/5 pb-3">
                         <div>
                           <p className="mb-1 text-[10px] tracking-widest text-white/40 uppercase">
@@ -517,6 +488,7 @@ export default function AdminModulesPage() {
                       </div>
 
                       {/* Info Grid */}
+
                       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                           <p className="mb-1 text-[10px] font-semibold text-white/40 uppercase">
@@ -531,104 +503,108 @@ export default function AdminModulesPage() {
                         </div>
 
                         {Object.keys(otherFields).length > 0 && (
-                          <div className="col-span-full mt-2">
+                          <div className="col-span-first mt-2">
                             <p className="mb-2 text-[10px] font-semibold text-white/40 uppercase">
                               Other Details
                             </p>
                             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                              {Object.entries(otherFields).map(([key, val]) => {
-                                // Ignore objects or arrays for simple rendering
-                                if (val !== null && typeof val === "object")
-                                  return null;
-
-                                let displayValue = String(val);
-                                // Format dates nicely if they are valid ISO date strings
-                                if (
-                                  typeof val === "string" &&
-                                  /^\d{4}-\d{2}-\d{2}T/.test(val)
-                                ) {
-                                  const date = new Date(val);
-                                  if (!isNaN(date.getTime())) {
-                                    displayValue = new Intl.DateTimeFormat(
-                                      "en-IN",
-                                      {
-                                        dateStyle: "medium",
-                                        timeStyle: "short",
-                                      },
-                                    ).format(date);
+                              {Object.entries(otherFields).map(
+                                ([key, val]) => {
+                                  // Ignore objects or arrays for simple rendering
+                                  if (val !== null && typeof val === "object") {
+                                    return null;
                                   }
-                                }
 
-                                return (
-                                  <div
-                                    key={key}
-                                    className="flex flex-col justify-center rounded bg-black/20 p-2.5"
-                                  >
-                                    <p className="mb-0.5 truncate text-[10px] font-semibold text-white/40 uppercase">
-                                      {key}
-                                    </p>
-                                    <p className="text-sm font-medium break-words text-white/90">
-                                      {displayValue}
-                                    </p>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        )}
-                      </div>
+                                  let displayValue = String(val);
+                                  // Format dates nicely if they are valid ISO date strings
+                                  if (
+                                    typeof val === "string" &&
+                                    /^\d{4}-\d{2}-\d{2}T/.test(val)
+                                  ) {
+                                    const date = new Date(val);
+                    if (!isNaN(date.getTime())) {
+                      displayValue = new Intl.DateTimeFormat(
+                        "en-IN",
+                        {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        },
+                      ).format(date);
+                    }
+                                  }
 
-                      {/* Members */}
-                      {members &&
-                        Array.isArray(members) &&
-                        members.length > 0 && (
-                          <div className="mt-2">
-                            <p className="mb-2 text-[10px] font-semibold text-white/40 uppercase">
-                              Team Members ({members.length})
-                            </p>
-                            <div className="flex flex-col gap-2">
-                              {members.map((m, mIdx) => (
-                                <div
-                                  key={mIdx}
-                                  className="flex flex-wrap items-center justify-between gap-3 rounded border border-white/10 bg-white/5 p-3"
-                                >
-                                  <div className="min-w-[120px]">
-                                    <p className="text-sm font-semibold text-white/90">
-                                      {m.name}
-                                    </p>
-                                    {m.role && (
-                                      <p className="mt-0.5 text-[10px] tracking-wide text-blue-400 uppercase">
-                                        {m.role}
+                                  return (
+                                    <div
+                                      key={key}
+                                      className="flex flex-col justify-center rounded bg-black/20 p-2.5"
+                                    >
+                                      <p className="mb-0.5 truncate text-[10px] font-semibold text-white/40 uppercase">
+                                        {key}
                                       </p>
-                                    )}
-                                  </div>
-                                  <div className="flex flex-wrap gap-4 text-xs">
-                                    {m.year !== undefined && (
-                                      <div>
-                                        <span className="text-white/40">
-                                          Year:
-                                        </span>{" "}
-                                        <span className="text-white/80">
-                                          {m.year}
-                                        </span>
-                                      </div>
-                                    )}
-                                    {m.phone && (
-                                      <div>
-                                        <span className="text-white/40">
-                                          Phone:
-                                        </span>{" "}
-                                        <span className="text-white/80">
-                                          {m.phone}
-                                        </span>
-                                      </div>
-                                    )}
-                                  </div>
-                                </div>
-                              ))}
+                                      <p className="text-sm font-medium break-words text-white/90">
+                                        {displayValue}
+                                      </p>
+                                    </div>
+                                  );
+                                }
+                              )}
                             </div>
                           </div>
                         )}
+
+                        {/* Members */}
+
+                        {members &&
+                          Array.isArray(members) &&
+                          members.length > 0 && (
+                            <div className="mt-2">
+                              <p className="mb-2 text-[10px] font-semibold text-white/40 uppercase">
+                                Team Members ({members.length})
+                              </p>
+                              <div className="flex flex-col gap-2">
+                                {members.map((m, mIdx) => (
+                                  <div
+                                    key={mIdx}
+                                    className="flex flex-wrap items-center justify-between gap-3 rounded border border-white/10 bg-white/5 p-3"
+                                  >
+                                    <div className="min-w-[120px]">
+                                      <p className="text-sm font-semibold text-white/90">
+                                        {m.name}
+                                      </p>
+                                      {m.role && (
+                                        <p className="mt-0.5 text-[10px] tracking-wide text-blue-400 uppercase">
+                                          {m.role}
+                                        </p>
+                                      )
+                                      }
+                                    </div>
+                                    <div className="flex flex-wrap gap-4 text-xs">
+                                      {m.year !== undefined && (
+                                        <div>
+                                          <span className="text-white/40">Year: </span>
+                                          <span className="text-white/80">
+                                            {m.year}
+                                          </span>
+                                        </div>
+                                      )}
+                                      {m.phone && (
+                                        <div>
+                                          <span className="text-white/40">
+                                            Phone:
+                                          </span>
+                                          <span className="text-white/80">
+                                            {m.phone}
+                                          </span>
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )
+                        }
+                      </div>
                     </div>
                   );
                 })}
@@ -647,3 +623,18 @@ export default function AdminModulesPage() {
     </div>
   );
 }
+
+/* ================= ICONS ================= */
+
+import Rocket from "lucide-react";
+import Gavel from "lucide-react";
+import BrainCircuit from "lucide-react";
+import Building2 from "lucide-react";
+import Megaphone from "lucide-react";
+import Gamepad2 from "lucide-react";
+import ArrowRight from "lucide-react";
+import ChevronLeft from "lucide-react";
+import Download from "lucide-react";
+import ShieldAlert from "lucide-react";
+import Search from "lucide-react";
+import Loader2 from "lucide-react";

@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-floating-promises, @typescript-eslint/no-unsafe-argument */
+/* eslint-disable @typescript-eslint/no-unsafe-argument */
 "use client";
 
 import { useState, useEffect } from "react";
@@ -6,8 +7,8 @@ import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { Shield, ShieldOff, Users, Search, AlertTriangle } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+
 import api from "@/lib/axios";
-import AdminNavigation from "../AdminNavigation";
 
 // The backend sends { error } for 401/403 and { message } for other errors.
 type ApiErrorBody = { error?: string; message?: string };
@@ -37,7 +38,7 @@ export default function AdminUsersPage() {
     targetRole: "ADMIN" | "CLIENT";
   } | null>(null);
 
-  // Redirect if not admin/superadmin
+// Redirect if not admin/superadmin
   useEffect(() => {
     if (
       !isLoading &&
@@ -114,10 +115,9 @@ export default function AdminUsersPage() {
 
   return (
     <div className="flex min-h-screen bg-linear-to-br from-[#0b1220] to-[#060b16] text-white">
-      <AdminNavigation active="users" mobileMenu={false} />
-
-      <main className="flex w-full flex-col px-4 pt-20 pb-8 sm:px-6 lg:ml-64 lg:pt-8 xl:px-8 2xl:ml-72 2xl:px-10 2xl:pt-10">
+      <main className="flex w-full flex-col items-center justify-center px-4 pt-20 pb-8 sm:px-6 lg:ml-64 lg:pt-8 xl:px-8 2xl:ml-72 2xl:px-10 2xl:pt-10">
         {/* Header */}
+
         <div className="mb-8">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -129,6 +129,7 @@ export default function AdminUsersPage() {
             </div>
 
             {/* Search */}
+
             <div className="relative w-full sm:w-72">
               <Search
                 className="absolute top-1/2 left-3 -translate-y-1/2 text-gray-500"
@@ -146,6 +147,7 @@ export default function AdminUsersPage() {
         </div>
 
         {/* Users Table */}
+
         {loading ? (
           <div className="space-y-3">
             {[...Array(5)].map((_, i) => (
@@ -158,6 +160,7 @@ export default function AdminUsersPage() {
         ) : (
           <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/5 backdrop-blur-md">
             {/* Table Header */}
+
             <div className="hidden border-b border-white/10 bg-white/5 px-6 py-4 md:grid md:grid-cols-12 md:gap-4">
               <div className="col-span-4 text-xs font-bold tracking-widest text-gray-500 uppercase">
                 Name
@@ -174,6 +177,7 @@ export default function AdminUsersPage() {
             </div>
 
             {/* Table Body */}
+
             <div className="divide-y divide-white/5">
               {filteredUsers.length > 0 ? (
                 filteredUsers.map((u) => (
@@ -182,6 +186,7 @@ export default function AdminUsersPage() {
                     className="flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-white/5 md:grid md:grid-cols-12 md:items-center md:gap-4 md:px-6"
                   >
                     {/* Name */}
+
                     <div className="col-span-4">
                       <p className="font-semibold text-white">
                         {u.name ?? "—"}
@@ -192,6 +197,7 @@ export default function AdminUsersPage() {
                     </div>
 
                     {/* Email */}
+
                     <div className="col-span-3 hidden md:block">
                       <p className="truncate text-sm text-gray-400">
                         {u.email}
@@ -199,6 +205,7 @@ export default function AdminUsersPage() {
                     </div>
 
                     {/* Role */}
+
                     <div className="col-span-2">
                       <span
                         className={`inline-block rounded-full border px-3 py-1 text-xs font-bold uppercase ${getRoleBadge(u.role)}`}
@@ -208,6 +215,7 @@ export default function AdminUsersPage() {
                     </div>
 
                     {/* Actions */}
+
                     <div className="col-span-3 flex items-center justify-end gap-2">
                       {u.role === "SUPERADMIN" ? (
                         <span className="text-xs text-gray-500 italic">
@@ -234,7 +242,7 @@ export default function AdminUsersPage() {
                                 <div className="h-3 w-3 animate-spin rounded-full border border-blue-400/30 border-t-blue-400" />
                               ) : (
                                 <Shield size={14} />
-                              )}
+                              )
                               Make Admin
                             </button>
                           )}
@@ -253,7 +261,7 @@ export default function AdminUsersPage() {
                                 <div className="h-3 w-3 animate-spin rounded-full border border-gray-400/30 border-t-gray-400" />
                               ) : (
                                 <ShieldOff size={14} />
-                              )}
+                              )
                               Make Client
                             </button>
                           )}
@@ -272,12 +280,13 @@ export default function AdminUsersPage() {
         )}
 
         {/* ── Role Change Confirmation Dialog ── */}
+
         {roleDialog && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
             <div className="mx-4 w-full max-w-md rounded-2xl border border-white/10 bg-[#0f1729] p-6 shadow-2xl">
               <div className="mb-4 flex items-center gap-3">
                 <div
-                  className={`flex h-10 w-10 items-center justify-center rounded-full ${
+                  className={`flex h-10 w-10 items-center justify-center rounded-flow ${
                     roleDialog.targetRole === "ADMIN"
                       ? "bg-blue-500/20"
                       : "bg-yellow-500/20"
@@ -296,27 +305,27 @@ export default function AdminUsersPage() {
                       : "Demote to Client"}
                   </h3>
                   <p className="text-xs text-gray-400">
-                    This will change the user&apos;s permissions
+                    This will change the user's permissions
                   </p>
                 </div>
               </div>
 
               <p className="mb-4 text-sm text-gray-300">
                 Are you sure you want to{" "}
-                {roleDialog.targetRole === "ADMIN" ? "promote" : "demote"}{" "}
+                {roleDialog.targetRole === "ADMIN" ? "promote" : "demote"}
+                {" "}
                 <span className="font-semibold text-white">
                   {roleDialog.user.name ?? roleDialog.user.email}
-                </span>{" "}
+                </span>
                 from{" "}
                 <span className="font-semibold text-white">
                   {roleDialog.user.role}
-                </span>{" "}
+                </span>
                 to{" "}
                 <span className="font-semibold text-white">
                   {roleDialog.targetRole}
                 </span>
-                ?
-              </p>
+                ?</p>
 
               <div className="flex justify-end gap-3">
                 <button

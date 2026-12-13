@@ -9,6 +9,14 @@ import { useAuth } from "@/context/AuthContext";
 import api from "@/lib/axios";
 import AdminNavigation from "../AdminNavigation";
 
+// The backend sends { error } for 401/403 and { message } for other errors.
+type ApiErrorBody = { error?: string; message?: string };
+
+function errorText(err: unknown, fallback: string) {
+  const body = (err as { response?: { data?: ApiErrorBody } }).response?.data;
+  return body?.error ?? body?.message ?? fallback;
+}
+
 interface ApiUser {
   id: string;
   name: string;
@@ -49,8 +57,7 @@ export default function AdminUsersPage() {
         const { data } = await api.get("/admin/users");
         setUsers(data.data ?? []);
       } catch (err: unknown) {
-        const error = err as { response?: { data?: { message?: string } } };
-        toast.error(error.response?.data?.message ?? "Failed to load users");
+        toast.error(errorText(err, "Failed to load users"));
       } finally {
         setLoading(false);
       }
@@ -67,8 +74,7 @@ export default function AdminUsersPage() {
       );
       toast.success("User promoted to Admin! 🛡️");
     } catch (err: unknown) {
-      const error = err as { response?: { data?: { message?: string } } };
-      toast.error(error.response?.data?.message ?? "Failed to update role");
+      toast.error(errorText(err, "Failed to update role"));
     } finally {
       setUpdatingId(null);
     }
@@ -79,12 +85,11 @@ export default function AdminUsersPage() {
     try {
       await api.put(`/admin/make-client/${userId}`);
       setUsers((prev) =>
-        prev.map((u) => (u.id === userId ? { ...u, role: "USER" } : u)),
+        prev.map((u) => (u.id === userId ? { ...u, role: "CLIENT" } : u)),
       );
       toast.success("User demoted to Client");
     } catch (err: unknown) {
-      const error = err as { response?: { data?: { message?: string } } };
-      toast.error(error.response?.data?.message ?? "Failed to update role");
+      toast.error(errorText(err, "Failed to update role"));
     } finally {
       setUpdatingId(null);
     }
@@ -233,7 +238,7 @@ export default function AdminUsersPage() {
                               Make Admin
                             </button>
                           )}
-                          {u.role !== "USER" && (
+                          {u.role !== "CLIENT" && (
                             <button
                               onClick={() =>
                                 setRoleDialog({

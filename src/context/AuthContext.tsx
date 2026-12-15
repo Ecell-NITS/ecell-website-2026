@@ -16,6 +16,7 @@ interface User {
   linkedin: string;
   github: string;
   bio: string;
+  department?: string | null;
   blogs: Blog[];
 }
 type Blog = {

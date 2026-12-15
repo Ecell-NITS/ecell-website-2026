@@ -22,6 +22,7 @@ import GoogleButton from "@/components/Auth/GoogleButton";
 import { useAuth } from "@/context/AuthContext";
 import api from "@/lib/axios";
 import axios from "axios";
+import { DEPARTMENTS, DEPARTMENT_LABELS } from "@/lib/departments";
 
 type Step = "details" | "otp";
 
@@ -31,6 +32,7 @@ export default function SignUpPage() {
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
+  const [department, setDepartment] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -98,6 +100,7 @@ export default function SignUpPage() {
         email: email.trim().toLowerCase(),
         password,
         otp,
+        ...(department ? { department } : {}),
       });
 
       const { accessToken, user } = res.data.data;
@@ -234,6 +237,25 @@ export default function SignUpPage() {
                           {emailError}
                         </p>
                       )}
+                    </div>
+
+                    {/* Department (optional) */}
+                    <div>
+                      <select
+                        aria-label="Department"
+                        value={department}
+                        onChange={(e) => setDepartment(e.target.value)}
+                        className="w-full rounded-xl border border-white/10 bg-[#0b1220] px-4 py-3.5 text-sm text-white transition-all duration-300 outline-none focus:border-blue-500/40 focus:ring-1 focus:ring-blue-500/20"
+                      >
+                        <option value="">
+                          Department (optional) — you can add it later
+                        </option>
+                        {DEPARTMENTS.map((code) => (
+                          <option key={code} value={code}>
+                            {code} — {DEPARTMENT_LABELS[code]}
+                          </option>
+                        ))}
+                      </select>
                     </div>
 
                     {/* Password */}

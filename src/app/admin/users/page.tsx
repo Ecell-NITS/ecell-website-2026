@@ -11,6 +11,7 @@ import { useAuth } from "@/context/AuthContext";
 import api from "@/lib/axios";
 import DataTable, { type DataTableColumn } from "@/components/admin/DataTable";
 import ConfirmDialog from "@/components/admin/ConfirmDialog";
+import { DEPARTMENTS, DEPARTMENT_LABELS } from "@/lib/departments";
 
 // The backend sends { error } for 401/403 and { message } for other errors.
 type ApiErrorBody = { error?: string; message?: string };
@@ -25,6 +26,7 @@ interface ApiUser {
   name: string;
   email: string;
   role: string;
+  department?: string | null;
   createdAt: string;
 }
 
@@ -34,6 +36,8 @@ export default function AdminUsersPage() {
   const [users, setUsers] = useState<ApiUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [savingDeptId, setSavingDeptId] = useState<string | null>(null);
+  const [departmentFilter, setDepartmentFilter] = useState<string>("ALL");
   const [roleDialog, setRoleDialog] = useState<{
     user: ApiUser;
     targetRole: "ADMIN" | "CLIENT";
@@ -93,6 +97,40 @@ export default function AdminUsersPage() {
     }
   };
 
+  const handleDepartmentChange = async (user: ApiUser, value: string) => {
+    setSavingDeptId(user.id);
+    try {
+      const { data } = await api.patch<{
+        data?: { department?: string | null };
+      }>(`/admin/users/${user.id}/department`, { department: value });
+      const saved = data.data?.department ?? (value || null);
+      setUsers((prev) =>
+        prev.map((u) => (u.id === user.id ? { ...u, department: saved } : u)),
+      );
+      toast.success(
+        saved ? `Department set to ${saved}` : "Department cleared",
+      );
+    } catch (err: unknown) {
+      toast.error(errorText(err, "Failed to update department"));
+    } finally {
+      setSavingDeptId(null);
+    }
+  };
+
+  const visibleUsers = useMemo(() => {
+    if (departmentFilter === "ALL") return users;
+    if (departmentFilter === "NEEDS") {
+      return users.filter((u) => !u.department || u.department === "UNKNOWN");
+    }
+    return users.filter((u) => u.department === departmentFilter);
+  }, [users, departmentFilter]);
+
+  const needsDepartmentCount = useMemo(
+    () =>
+      users.filter((u) => !u.department || u.department === "UNKNOWN").length,
+    [users],
+  );
+
   const getRoleBadge = (role: string) => {
     switch (role) {
       case "SUPERADMIN":
@@ -133,6 +171,40 @@ export default function AdminUsersPage() {
             {u.role}
           </span>
         ),
+      },
+      {
+        id: "department",
+        header: "Department",
+        value: (u) => u.department ?? "",
+        render: (u) => {
+          const current = u.department ?? "";
+          return (
+            <select
+              aria-label={`Department for ${u.name ?? u.email}`}
+              value={current}
+              disabled={savingDeptId === u.id}
+              onChange={(e) => void handleDepartmentChange(u, e.target.value)}
+              className={`min-w-[150px] rounded-lg border px-2 py-1.5 text-xs transition-colors outline-none disabled:opacity-50 ${
+                current
+                  ? "border-white/10 bg-white/5 text-white"
+                  : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+              }`}
+            >
+              <option value="" className="bg-[#0f172a] text-white">
+                Needs department
+              </option>
+              {DEPARTMENTS.map((code) => (
+                <option
+                  key={code}
+                  value={code}
+                  className="bg-[#0f172a] text-white"
+                >
+                  {code} — {DEPARTMENT_LABELS[code]}
+                </option>
+              ))}
+            </select>
+          );
+        },
       },
       {
         id: "actions",
@@ -186,7 +258,7 @@ export default function AdminUsersPage() {
         ),
       },
     ],
-    [authUser?.id, updatingId],
+    [authUser?.id, updatingId, savingDeptId],
   );
 
   return (
@@ -204,12 +276,32 @@ export default function AdminUsersPage() {
         <div className="w-full max-w-6xl">
           <DataTable
             columns={columns}
-            rows={users}
+            rows={visibleUsers}
             getRowId={(u) => u.id}
             loading={loading}
             searchPlaceholder="Search users..."
             emptyMessage="No users found."
             exportFileName="users.csv"
+            toolbar={
+              <select
+                aria-label="Filter by department"
+                value={departmentFilter}
+                onChange={(e) => setDepartmentFilter(e.target.value)}
+                className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-blue-500/40"
+              >
+                <option value="ALL" className="bg-[#0f172a]">
+                  All departments
+                </option>
+                <option value="NEEDS" className="bg-[#0f172a]">
+                  Needs department ({needsDepartmentCount})
+                </option>
+                {DEPARTMENTS.map((code) => (
+                  <option key={code} value={code} className="bg-[#0f172a]">
+                    {code} — {DEPARTMENT_LABELS[code]}
+                  </option>
+                ))}
+              </select>
+            }
           />
         </div>
 

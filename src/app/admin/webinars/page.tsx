@@ -1,17 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import {
-  Plus,
-  Calendar,
-  MapPin,
-  Users,
-  Pencil,
-  Trash2,
-  X,
-  AlertTriangle,
-  Upload,
-} from "lucide-react";
+import { useState, useMemo } from "react";
+import { Plus, MapPin, Users, Pencil, Trash2, X, Upload } from "lucide-react";
+import DataTable, { type DataTableColumn } from "@/components/admin/DataTable";
+import ConfirmDialog from "@/components/admin/ConfirmDialog";
 
 /* ================= TYPES ================= */
 type WebinarStatus = "open" | "closed" | "draft";
@@ -103,6 +95,96 @@ export default function AdminWebinarsPage() {
     setConfirm(null);
   };
 
+  const columns = useMemo<DataTableColumn<Webinar>[]>(
+    () => [
+      {
+        id: "title",
+        header: "Webinar",
+        value: (w) => w.title,
+        render: (w) => (
+          <div className="max-w-xs min-w-0">
+            <p className="truncate text-sm font-semibold text-white">
+              {w.title}
+            </p>
+            <p className="mt-0.5 text-xs text-white/50">
+              {w.date} · {w.time}
+            </p>
+          </div>
+        ),
+      },
+      {
+        id: "venue",
+        header: "Venue",
+        value: (w) => w.venue,
+        render: (w) => (
+          <span className="flex items-center gap-1 text-xs text-white/70">
+            <MapPin size={12} /> {w.venue}
+          </span>
+        ),
+      },
+      {
+        id: "status",
+        header: "Status",
+        value: (w) => w.status,
+        render: (w) => (
+          <span
+            className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold whitespace-nowrap uppercase ${
+              w.status === "open"
+                ? "bg-green-500/20 text-green-400"
+                : "bg-yellow-500/20 text-yellow-400"
+            }`}
+          >
+            {w.status === "open" ? "Registration Open" : "Registration Closed"}
+          </span>
+        ),
+      },
+      {
+        id: "registered",
+        header: "Registered",
+        value: (w) => w.registered,
+        render: (w) => (
+          <span className="flex items-center gap-1 text-xs whitespace-nowrap text-white/70">
+            <Users size={12} /> {w.registered}
+          </span>
+        ),
+      },
+      {
+        id: "actions",
+        header: "Actions",
+        headerClassName: "text-right",
+        className: "text-right",
+        render: (w) => (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button
+              onClick={() => openEdit(w)}
+              className="flex items-center gap-1 text-xs whitespace-nowrap text-white/70 hover:text-white"
+            >
+              <Pencil size={12} /> Edit
+            </button>
+
+            {w.status === "open" && (
+              <button
+                onClick={() => setConfirm({ id: w.id, type: "close" })}
+                className="text-xs whitespace-nowrap text-yellow-400 hover:text-yellow-300"
+              >
+                Close Reg
+              </button>
+            )}
+
+            <button
+              onClick={() => setConfirm({ id: w.id, type: "delete" })}
+              title="Delete webinar"
+              className="text-white/60 transition-colors hover:text-red-400"
+            >
+              <Trash2 size={14} />
+            </button>
+          </div>
+        ),
+      },
+    ],
+    [],
+  );
+
   return (
     <div className="flex min-h-screen bg-gradient-to-br from-[#0b1220] to-[#060b16] text-white">
       <main className="4xl:p-16 4xl:ml-80 flex-1 p-3 pt-20 sm:p-4 sm:pt-24 md:p-6 lg:ml-64 lg:p-8 lg:pt-0 2xl:ml-72 2xl:p-12">
@@ -126,103 +208,14 @@ export default function AdminWebinarsPage() {
           </div>
         </div>
 
-        <div className="space-y-3 sm:space-y-4 md:space-y-5 2xl:space-y-6">
-          {webinars.map((w) => (
-            <div
-              key={w.id}
-              className="4xl:p-6 flex flex-col gap-2 rounded-lg border border-white/10 bg-[#121a2f] p-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:rounded-xl sm:p-3 md:gap-4 md:p-4 2xl:rounded-2xl 2xl:p-5"
-            >
-              <div className="flex min-w-0 flex-1 items-start gap-2 sm:items-center sm:gap-3">
-                <div className="4xl:w-20 4xl:h-20 4xl:gap-1 flex h-12 w-12 flex-shrink-0 flex-col items-center justify-center rounded-lg border border-white/10 bg-[#0f172a] sm:h-14 sm:w-14 sm:rounded-xl 2xl:h-16 2xl:w-16 2xl:gap-0.5 2xl:rounded-2xl">
-                  <span className="4xl:text-base text-[9px] text-blue-400 uppercase sm:text-xs 2xl:text-sm">
-                    {new Date(w.date).toLocaleString("en-US", {
-                      month: "short",
-                    })}
-                  </span>
-                  <span className="4xl:text-2xl text-sm font-semibold sm:text-base 2xl:text-xl">
-                    {new Date(w.date).getDate()}
-                  </span>
-                  <span className="4xl:text-sm text-[8px] text-white/50 sm:text-[9px] 2xl:text-xs">
-                    {new Date(w.date).getFullYear()}
-                  </span>
-                </div>
-
-                <div className="min-w-0 flex-1 space-y-1 sm:space-y-0.5 md:space-y-1">
-                  <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
-                    <h2 className="4xl:text-xl line-clamp-1 text-xs font-semibold sm:line-clamp-1 sm:text-sm md:text-base 2xl:text-lg">
-                      {w.title}
-                    </h2>
-                    <span
-                      className={`4xl:px-4 4xl:py-1.5 4xl:text-base flex-shrink-0 rounded-full px-2 py-0.5 text-[8px] whitespace-nowrap sm:text-xs 2xl:px-3 2xl:py-1 2xl:text-sm ${
-                        w.status === "open"
-                          ? "bg-green-500/20 text-green-400"
-                          : "bg-yellow-500/20 text-yellow-400"
-                      }`}
-                    >
-                      {w.status === "open"
-                        ? "Registration Open"
-                        : "Registration Closed"}
-                    </span>
-                  </div>
-
-                  <div className="4xl:text-base flex flex-col gap-1 text-[8px] text-white/60 sm:flex-row sm:flex-wrap sm:gap-2 sm:text-xs md:gap-3 2xl:text-sm">
-                    <span className="flex items-center gap-0.5">
-                      <Calendar
-                        size={10}
-                        className="4xl:w-4 4xl:h-4 2xl:h-3 2xl:w-3"
-                      />{" "}
-                      {w.time}
-                    </span>
-                    <span className="flex items-center gap-0.5">
-                      <MapPin
-                        size={10}
-                        className="4xl:w-4 4xl:h-4 2xl:h-3 2xl:w-3"
-                      />{" "}
-                      {w.venue}
-                    </span>
-                    <span className="flex items-center gap-0.5">
-                      <Users
-                        size={10}
-                        className="4xl:w-4 4xl:h-4 2xl:h-3 2xl:w-3"
-                      />{" "}
-                      {w.registered} Registered
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 self-end sm:flex-shrink-0 sm:gap-2.5 sm:self-center md:gap-3 2xl:gap-4">
-                <button
-                  onClick={() => openEdit(w)}
-                  className="4xl:text-lg flex items-center gap-1 text-[10px] whitespace-nowrap text-white/70 hover:text-white sm:text-xs md:text-sm 2xl:text-base"
-                >
-                  <Pencil
-                    size={12}
-                    className="4xl:w-5 4xl:h-5 2xl:h-4 2xl:w-4"
-                  />
-                  <span className="hidden md:inline">Edit Details</span>
-                  <span className="md:hidden">Edit</span>
-                </button>
-
-                {w.status === "open" && (
-                  <button
-                    onClick={() => setConfirm({ id: w.id, type: "close" })}
-                    className="4xl:text-lg text-[10px] whitespace-nowrap text-yellow-400 hover:text-yellow-300 sm:text-xs md:text-sm 2xl:text-base"
-                  >
-                    <span className="hidden sm:inline">Close Reg</span>
-                    <span className="sm:hidden">Close</span>
-                  </button>
-                )}
-
-                <Trash2
-                  size={14}
-                  onClick={() => setConfirm({ id: w.id, type: "delete" })}
-                  className="4xl:w-6 4xl:h-6 flex-shrink-0 cursor-pointer hover:text-red-400 2xl:h-5 2xl:w-5"
-                />
-              </div>
-            </div>
-          ))}
-        </div>
+        <DataTable
+          columns={columns}
+          rows={webinars}
+          getRowId={(w) => String(w.id)}
+          searchPlaceholder="Search webinars..."
+          emptyMessage="No webinars yet. Add one to get started."
+          exportFileName="webinars.csv"
+        />
       </main>
 
       {/* ================= ADD / EDIT MODAL ================= */}
@@ -235,44 +228,25 @@ export default function AdminWebinarsPage() {
       )}
 
       {/* ================= CONFIRM MODAL ================= */}
-      {confirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-md sm:p-4">
-          <div className="w-full max-w-sm rounded-lg border border-white/10 bg-[#1a2238] p-4 text-center sm:max-w-md sm:rounded-xl sm:p-6 2xl:rounded-2xl 2xl:p-8">
-            <AlertTriangle className="4xl:w-10 4xl:h-10 mx-auto mb-3 text-yellow-400 sm:mb-4 2xl:h-8 2xl:w-8" />
-            <h3 className="4xl:text-xl mb-2 text-sm font-semibold sm:text-base 2xl:text-lg">
-              Are you sure?
-            </h3>
-            <p className="4xl:text-lg mb-6 text-xs text-white/60 sm:text-sm 2xl:text-base">
-              {confirm.type === "close"
-                ? "This will close registration for this webinar."
-                : "This webinar will be permanently removed."}
-            </p>
-
-            <div className="flex justify-center gap-3 sm:gap-4">
-              <button
-                onClick={() => setConfirm(null)}
-                className="4xl:px-8 4xl:py-4 4xl:text-lg rounded-lg px-3 py-2 text-xs text-white/70 hover:text-white sm:px-4 sm:text-sm 2xl:px-6 2xl:py-3 2xl:text-base"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() =>
-                  confirm.type === "close"
-                    ? closeRegistration(confirm.id)
-                    : deleteWebinar(confirm.id)
-                }
-                className={`4xl:px-8 4xl:py-4 4xl:text-lg rounded-lg px-3 py-2 text-xs sm:px-4 sm:text-sm 2xl:px-6 2xl:py-3 2xl:text-base ${
-                  confirm.type === "close"
-                    ? "bg-yellow-500 hover:bg-yellow-400"
-                    : "bg-red-600 hover:bg-red-500"
-                }`}
-              >
-                Confirm
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={confirm !== null}
+        title="Are you sure?"
+        message={
+          confirm?.type === "close"
+            ? "This will close registration for this webinar."
+            : "This webinar will be permanently removed."
+        }
+        confirmLabel={
+          confirm?.type === "close" ? "Close Registration" : "Delete"
+        }
+        variant={confirm?.type === "close" ? "warning" : "danger"}
+        onConfirm={() => {
+          if (!confirm) return;
+          if (confirm.type === "close") closeRegistration(confirm.id);
+          else deleteWebinar(confirm.id);
+        }}
+        onCancel={() => setConfirm(null)}
+      />
     </div>
   );
 }

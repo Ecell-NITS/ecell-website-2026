@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import AdminNavigation from "./AdminNavigation";
+import AdminGuard from "./AdminGuard";
 
 export const metadata: Metadata = {
   title: "Admin Panel",
@@ -13,9 +14,9 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   return (
-    <>
+    <AdminGuard>
       <AdminNavigation />
       {children}
-    </>
+    </AdminGuard>
   );
 }

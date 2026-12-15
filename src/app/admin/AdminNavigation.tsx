@@ -1,59 +1,150 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, LogOut, Menu, X, Users, FileText } from "lucide-react";
+import {
+  ClipboardList,
+  FileText,
+  Layers,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  MessageSquare,
+  Users,
+  Video,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import adminApi from "@/lib/adminApi";
+
+interface NavItem {
+  id: string;
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  roles: string[];
+}
 
 interface AdminNavigationProps {
-  mobileMenu?: boolean;
   active?: string;
+}
+
+const ADMIN_ROLES = ["ADMIN", "SUPERADMIN"];
+
+const NAV_ITEMS: NavItem[] = [
+  {
+    id: "dashboard",
+    label: "Dashboard",
+    href: "/admin",
+    icon: LayoutDashboard,
+    roles: ADMIN_ROLES,
+  },
+  {
+    id: "users",
+    label: "Users",
+    href: "/admin/users",
+    icon: Users,
+    roles: ADMIN_ROLES,
+  },
+  {
+    id: "blogs",
+    label: "Blogs",
+    href: "/admin/blogs",
+    icon: FileText,
+    roles: ADMIN_ROLES,
+  },
+  {
+    id: "recruitment",
+    label: "Recruitment",
+    href: "/admin/recruitment",
+    icon: ClipboardList,
+    roles: ADMIN_ROLES,
+  },
+  {
+    id: "messages",
+    label: "Messages",
+    href: "/admin/messages",
+    icon: MessageSquare,
+    roles: ADMIN_ROLES,
+  },
+  {
+    id: "webinars",
+    label: "Webinars",
+    href: "/admin/webinars",
+    icon: Video,
+    roles: ADMIN_ROLES,
+  },
+  {
+    id: "modules",
+    label: "Modules",
+    href: "/admin/modules",
+    icon: Layers,
+    roles: ADMIN_ROLES,
+  },
+];
+
+function UnreadBadge({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span className="ml-auto rounded-full bg-red-500 px-2 py-0.5 text-xs font-semibold text-white">
+      {count > 99 ? "99+" : count}
+    </span>
+  );
 }
 
 export default function AdminNavigation({ active }: AdminNavigationProps) {
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const { user, logout } = useAuth();
+
   const activeId =
     active ??
     (pathname === "/admin"
       ? "dashboard"
       : (pathname.split("/")[2] ?? "dashboard"));
-  const { logout } = useAuth();
 
-  const navItems = [
-    { label: "Dashboard", href: "/admin", icon: BarChart3, id: "dashboard" },
-    {
-      label: "Users",
-      href: "/admin/users",
-      icon: Users,
-      id: "users",
-    },
-    {
-      label: "Blogs",
-      href: "/admin/blogs",
-      icon: FileText,
-      id: "blogs",
-    },
-    {
-      label: "Webinars",
-      href: "/admin/webinars",
-      icon: BarChart3,
-      id: "webinars",
-    },
-    {
-      label: "Messages",
-      href: "/admin/messages",
-      icon: BarChart3,
-      id: "messages",
-    },
-    {
-      label: "Modules",
-      href: "/admin/modules",
-      icon: BarChart3,
-      id: "modules",
-    },
-  ];
+  const isAdmin = user?.role === "ADMIN" || user?.role === "SUPERADMIN";
+
+  const visibleItems = useMemo(
+    () => NAV_ITEMS.filter((item) => user && item.roles.includes(user.role)),
+    [user],
+  );
+
+  // Unread messages badge: load only for ADMIN and SUPERADMIN.
+  useEffect(() => {
+    if (!isAdmin) {
+      setUnreadCount(0);
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadCount = async () => {
+      try {
+        const res = await adminApi.get<{ count: number }>(
+          "/api/query/unread-count",
+        );
+        if (!cancelled) setUnreadCount(res.data.count ?? 0);
+      } catch {
+        // Keep the last count if the request fails.
+      }
+    };
+
+    void loadCount();
+
+    const onUpdated = () => void loadCount();
+    window.addEventListener("queries:updated", onUpdated);
+    const timer = window.setInterval(() => void loadCount(), 60000);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("queries:updated", onUpdated);
+      window.clearInterval(timer);
+    };
+  }, [isAdmin, pathname]);
 
   return (
     <>
@@ -65,7 +156,7 @@ export default function AdminNavigation({ active }: AdminNavigationProps) {
 
         {/* Navigation Items */}
         <nav className="flex-1 space-y-2 2xl:space-y-3">
-          {navItems.map((item) => {
+          {visibleItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeId === item.id;
 
@@ -84,6 +175,7 @@ export default function AdminNavigation({ active }: AdminNavigationProps) {
                   className="4xl:w-6 4xl:h-6 flex-shrink-0 2xl:h-5 2xl:w-5"
                 />
                 <span>{item.label}</span>
+                {item.id === "messages" && <UnreadBadge count={unreadCount} />}
               </Link>
             );
           })}
@@ -110,13 +202,16 @@ export default function AdminNavigation({ active }: AdminNavigationProps) {
           </h1>
           <button
             onClick={() => setIsOpen(!isOpen)}
-            className="rounded-lg p-2 transition-colors hover:bg-white/10"
+            className="relative rounded-lg p-2 transition-colors hover:bg-white/10"
             aria-label="Toggle menu"
           >
             {isOpen ? (
               <X size={24} className="text-white" />
             ) : (
               <Menu size={24} className="text-white" />
+            )}
+            {!isOpen && unreadCount > 0 && (
+              <span className="absolute top-1 right-1 h-2.5 w-2.5 rounded-full bg-red-500" />
             )}
           </button>
         </div>
@@ -126,7 +221,7 @@ export default function AdminNavigation({ active }: AdminNavigationProps) {
       {isOpen && (
         <div className="fixed top-[60px] right-0 left-0 z-30 max-h-[calc(100vh-60px)] overflow-y-auto border-b border-white/10 bg-[#0f152a] shadow-lg sm:top-[68px] sm:max-h-[calc(100vh-68px)] lg:hidden">
           <nav className="flex flex-col space-y-2 p-4 sm:p-6">
-            {navItems.map((item) => {
+            {visibleItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeId === item.id;
 
@@ -143,6 +238,9 @@ export default function AdminNavigation({ active }: AdminNavigationProps) {
                 >
                   <Icon size={20} className="2xl:h-5 2xl:w-5" />
                   <span>{item.label}</span>
+                  {item.id === "messages" && (
+                    <UnreadBadge count={unreadCount} />
+                  )}
                 </Link>
               );
             })}

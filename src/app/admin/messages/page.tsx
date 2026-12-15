@@ -78,6 +78,7 @@ export default function AdminMessagesPage() {
       setQueries((prev) =>
         prev.map((q) => (q.id === id ? { ...q, read: true } : q)),
       );
+      window.dispatchEvent(new Event("queries:updated"));
       if (activeMessage?.id === id) {
         setActiveMessage((prev) => (prev ? { ...prev, read: true } : null));
       }
@@ -92,6 +93,7 @@ export default function AdminMessagesPage() {
       setQueries((prev) =>
         prev.map((q) => (q.id === id ? { ...q, read: false } : q)),
       );
+      window.dispatchEvent(new Event("queries:updated"));
       if (activeMessage?.id === id) {
         setActiveMessage((prev) => (prev ? { ...prev, read: false } : null));
       }
@@ -105,6 +107,7 @@ export default function AdminMessagesPage() {
     try {
       await adminApi.delete(`/api/query/${id}`);
       setQueries((prev) => prev.filter((q) => q.id !== id));
+      window.dispatchEvent(new Event("queries:updated"));
       if (activeMessage?.id === id) setActiveMessage(null);
     } catch {
       console.error("Failed to delete query");

@@ -1,16 +1,30 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import toast from "react-hot-toast";
 
 const ALLOWED_PATHS_FOR_TEAM_LEADER = ["/admin/team", "/admin/settings"];
 
-export default function AdminGuard() {
+interface AdminGuardProps {
+  children: ReactNode;
+}
+
+export default function AdminGuard({ children }: AdminGuardProps) {
   const { user, loading } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+
+  const isTeamLeaderPath = ALLOWED_PATHS_FOR_TEAM_LEADER.some((path) =>
+    pathname.startsWith(path),
+  );
+
+  const isAllowed =
+    !loading &&
+    !!user &&
+    user.role !== "CLIENT" &&
+    (user.role !== "TEAM_LEADER" || isTeamLeaderPath);
 
   useEffect(() => {
     if (loading) return;
@@ -29,21 +43,16 @@ export default function AdminGuard() {
     }
 
     // TEAM_LEADER role - only allow specific paths
-    if (user.role === "TEAM_LEADER") {
-      const isAllowedPath = ALLOWED_PATHS_FOR_TEAM_LEADER.some((path) =>
-        pathname.startsWith(path),
-      );
-
-      if (!isAllowedPath) {
-        toast.error("No access. Team leads can only access their team page.");
-        router.push("/admin/team");
-        return;
-      }
+    if (user.role === "TEAM_LEADER" && !isTeamLeaderPath) {
+      toast.error("No access. Team leads can only access their team page.");
+      router.push("/admin/team");
     }
 
     // ADMIN and SUPERADMIN - allow access
-  }, [user, loading, router, pathname]);
+  }, [user, loading, router, pathname, isTeamLeaderPath]);
 
-  // Return null while loading or after check completes
-  return null;
+  // Show nothing while loading or while redirecting
+  if (!isAllowed) return null;
+
+  return <>{children}</>;
 }

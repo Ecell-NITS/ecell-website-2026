@@ -1,15 +1,17 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
+import toast from "react-hot-toast";
 import { Plus, MapPin, Users, Pencil, Trash2, X, Upload } from "lucide-react";
+import adminApi from "@/lib/adminApi";
 import DataTable, { type DataTableColumn } from "@/components/admin/DataTable";
 import ConfirmDialog from "@/components/admin/ConfirmDialog";
 
 /* ================= TYPES ================= */
-type WebinarStatus = "open" | "closed" | "draft";
+type WebinarStatus = "DRAFT" | "OPEN" | "CLOSED" | "ENDED";
 
 interface Webinar {
-  id: number;
+  id: string;
   title: string;
   date: string;
   time: string;
@@ -20,44 +22,84 @@ interface Webinar {
   status: WebinarStatus;
   poster?: string;
 }
-const CLOUDINARY_CLOUD_NAME = "dysisk9kx";
-const CLOUDINARY_UPLOAD_PRESET = "webinarupload";
 
-/* ================= MOCK DATA ================= */
-const initialWebinars: Webinar[] = [
-  {
-    id: 1,
-    title: "Future of AI in Enterprise Tech",
-    date: "2023-10-24",
-    time: "10:00 AM – 11:30 AM EST",
-    venue: "Online - Zoom Webinar",
-    tags: ["ai", "enterprise"],
-    description: "Deep dive into enterprise AI adoption.",
-    registered: 245,
-    status: "open",
-  },
-  {
-    id: 2,
-    title: "Mastering Design Systems",
-    date: "2023-11-02",
-    time: "2:00 PM – 4:00 PM EST",
-    venue: "Online - Google Meet",
-    tags: ["design", "ui"],
-    description: "Building scalable design systems.",
-    registered: 112,
-    status: "open",
-  },
-];
+interface ApiWebinar {
+  id: string;
+  title: string;
+  description: string | null;
+  date: string;
+  time: string | null;
+  venue: string | null;
+  tags: string[];
+  coverImage: string | null;
+  registered: number;
+  status: WebinarStatus;
+}
+
+type ApiErrorBody = { error?: string; message?: string };
+
+function errorText(err: unknown, fallback: string) {
+  const body = (err as { response?: { data?: ApiErrorBody } }).response?.data;
+  return body?.error ?? body?.message ?? fallback;
+}
+
+function fromApi(w: ApiWebinar): Webinar {
+  return {
+    id: w.id,
+    title: w.title,
+    date: w.date ? w.date.slice(0, 10) : "",
+    time: w.time ?? "",
+    venue: w.venue ?? "",
+    tags: w.tags ?? [],
+    description: w.description ?? "",
+    registered: w.registered ?? 0,
+    status: w.status,
+    poster: w.coverImage ?? "",
+  };
+}
+
+const CLOUDINARY_CLOUD_NAME =
+  process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME ?? "dysisk9kx";
+const CLOUDINARY_UPLOAD_PRESET =
+  process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET ?? "webinarupload";
+
+const STATUS_LABELS: Record<WebinarStatus, string> = {
+  OPEN: "Registration Open",
+  CLOSED: "Registration Closed",
+  DRAFT: "Draft",
+  ENDED: "Ended",
+};
 
 /* ================= PAGE ================= */
 export default function AdminWebinarsPage() {
-  const [webinars, setWebinars] = useState<Webinar[]>(initialWebinars);
+  const [webinars, setWebinars] = useState<Webinar[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Webinar | null>(null);
+  const [saving, setSaving] = useState(false);
   const [confirm, setConfirm] = useState<{
-    id: number;
+    id: string;
     type: "close" | "delete";
   } | null>(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
+
+  const fetchWebinars = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await adminApi.get<{ data: ApiWebinar[] }>("/api/webinars");
+      setWebinars((res.data.data ?? []).map(fromApi));
+    } catch (err) {
+      setError(errorText(err, "Failed to load webinars."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchWebinars();
+  }, [fetchWebinars]);
 
   const openAdd = () => {
     setEditing(null);
@@ -69,30 +111,79 @@ export default function AdminWebinarsPage() {
     setModalOpen(true);
   };
 
-  const saveWebinar = (data: Webinar) => {
-    if (editing) {
-      setWebinars((prev) =>
-        prev.map((w) => (w.id === editing.id ? { ...data, id: w.id } : w)),
-      );
-    } else {
-      setWebinars((prev) => [
-        ...prev,
-        { ...data, id: Date.now(), registered: 0, status: "open" },
-      ]);
+  const saveWebinar = async (data: Webinar) => {
+    setSaving(true);
+    const poster = data.poster?.trim();
+    const payload = {
+      title: data.title.trim(),
+      description: data.description.trim(),
+      date: data.date,
+      time: data.time.trim(),
+      venue: data.venue.trim(),
+      tags: data.tags.map((t) => t.trim()).filter(Boolean),
+      coverImage: poster ?? null,
+      status: data.status,
+    };
+
+    try {
+      if (editing) {
+        const res = await adminApi.put<{ data: ApiWebinar }>(
+          `/api/webinars/${editing.id}`,
+          payload,
+        );
+        const saved = fromApi(res.data.data);
+        setWebinars((prev) =>
+          prev.map((w) => (w.id === editing.id ? saved : w)),
+        );
+        toast.success("Webinar updated");
+      } else {
+        const res = await adminApi.post<{ data: ApiWebinar }>("/api/webinars", {
+          ...payload,
+          status: "OPEN",
+        });
+        const saved = fromApi(res.data.data);
+        setWebinars((prev) => [saved, ...prev]);
+        toast.success("Webinar added");
+      }
+      setModalOpen(false);
+    } catch (err) {
+      toast.error(errorText(err, "Failed to save webinar"));
+    } finally {
+      setSaving(false);
     }
-    setModalOpen(false);
   };
 
-  const closeRegistration = (id: number) => {
-    setWebinars((prev) =>
-      prev.map((w) => (w.id === id ? { ...w, status: "closed" } : w)),
-    );
-    setConfirm(null);
-  };
-
-  const deleteWebinar = (id: number) => {
-    setWebinars((prev) => prev.filter((w) => w.id !== id));
-    setConfirm(null);
+  const handleConfirm = async () => {
+    if (!confirm) return;
+    setConfirmLoading(true);
+    try {
+      if (confirm.type === "close") {
+        const res = await adminApi.patch<{ data: ApiWebinar }>(
+          `/api/webinars/${confirm.id}/close`,
+        );
+        const saved = fromApi(res.data.data);
+        setWebinars((prev) =>
+          prev.map((w) => (w.id === confirm.id ? saved : w)),
+        );
+        toast.success("Registration closed");
+      } else {
+        await adminApi.delete(`/api/webinars/${confirm.id}`);
+        setWebinars((prev) => prev.filter((w) => w.id !== confirm.id));
+        toast.success("Webinar deleted");
+      }
+      setConfirm(null);
+    } catch (err) {
+      toast.error(
+        errorText(
+          err,
+          confirm.type === "close"
+            ? "Failed to close registration"
+            : "Failed to delete webinar",
+        ),
+      );
+    } finally {
+      setConfirmLoading(false);
+    }
   };
 
   const columns = useMemo<DataTableColumn<Webinar>[]>(
@@ -107,7 +198,8 @@ export default function AdminWebinarsPage() {
               {w.title}
             </p>
             <p className="mt-0.5 text-xs text-white/50">
-              {w.date} · {w.time}
+              {w.date}
+              {w.time ? ` · ${w.time}` : ""}
             </p>
           </div>
         ),
@@ -118,23 +210,25 @@ export default function AdminWebinarsPage() {
         value: (w) => w.venue,
         render: (w) => (
           <span className="flex items-center gap-1 text-xs text-white/70">
-            <MapPin size={12} /> {w.venue}
+            <MapPin size={12} /> {w.venue || "—"}
           </span>
         ),
       },
       {
         id: "status",
         header: "Status",
-        value: (w) => w.status,
+        value: (w) => STATUS_LABELS[w.status],
         render: (w) => (
           <span
             className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold whitespace-nowrap uppercase ${
-              w.status === "open"
+              w.status === "OPEN"
                 ? "bg-green-500/20 text-green-400"
-                : "bg-yellow-500/20 text-yellow-400"
+                : w.status === "CLOSED"
+                  ? "bg-yellow-500/20 text-yellow-400"
+                  : "bg-white/10 text-white/60"
             }`}
           >
-            {w.status === "open" ? "Registration Open" : "Registration Closed"}
+            {STATUS_LABELS[w.status]}
           </span>
         ),
       },
@@ -162,7 +256,7 @@ export default function AdminWebinarsPage() {
               <Pencil size={12} /> Edit
             </button>
 
-            {w.status === "open" && (
+            {w.status === "OPEN" && (
               <button
                 onClick={() => setConfirm({ id: w.id, type: "close" })}
                 className="text-xs whitespace-nowrap text-yellow-400 hover:text-yellow-300"
@@ -211,7 +305,9 @@ export default function AdminWebinarsPage() {
         <DataTable
           columns={columns}
           rows={webinars}
-          getRowId={(w) => String(w.id)}
+          getRowId={(w) => w.id}
+          loading={loading}
+          error={error}
           searchPlaceholder="Search webinars..."
           emptyMessage="No webinars yet. Add one to get started."
           exportFileName="webinars.csv"
@@ -222,8 +318,11 @@ export default function AdminWebinarsPage() {
       {modalOpen && (
         <WebinarModal
           initial={editing}
-          onClose={() => setModalOpen(false)}
-          onSave={saveWebinar}
+          saving={saving}
+          onClose={() => {
+            if (!saving) setModalOpen(false);
+          }}
+          onSave={(w) => void saveWebinar(w)}
         />
       )}
 
@@ -240,12 +339,11 @@ export default function AdminWebinarsPage() {
           confirm?.type === "close" ? "Close Registration" : "Delete"
         }
         variant={confirm?.type === "close" ? "warning" : "danger"}
-        onConfirm={() => {
-          if (!confirm) return;
-          if (confirm.type === "close") closeRegistration(confirm.id);
-          else deleteWebinar(confirm.id);
+        loading={confirmLoading}
+        onConfirm={() => void handleConfirm()}
+        onCancel={() => {
+          if (!confirmLoading) setConfirm(null);
         }}
-        onCancel={() => setConfirm(null)}
       />
     </div>
   );
@@ -254,15 +352,17 @@ export default function AdminWebinarsPage() {
 /* ================= MODAL COMPONENT ================= */
 function WebinarModal({
   initial,
+  saving,
   onClose,
   onSave,
 }: {
   initial: Webinar | null;
+  saving: boolean;
   onClose: () => void;
   onSave: (w: Webinar) => void;
 }) {
   const [form, setForm] = useState<Webinar>({
-    id: initial?.id ?? 0,
+    id: initial?.id ?? "",
     title: initial?.title ?? "",
     date: initial?.date ?? "",
     time: initial?.time ?? "",
@@ -270,7 +370,7 @@ function WebinarModal({
     tags: initial?.tags ?? [],
     description: initial?.description ?? "",
     registered: initial?.registered ?? 0,
-    status: initial?.status ?? "open",
+    status: initial?.status ?? "OPEN",
     poster: initial?.poster ?? "",
   });
 
@@ -280,26 +380,34 @@ function WebinarModal({
   const uploadPoster = async (file: File) => {
     setUploading(true);
 
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
 
-    const res = await fetch(
-      `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`,
-      {
-        method: "POST",
-        body: formData,
-      },
-    );
+      const res = await fetch(
+        `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`,
+        {
+          method: "POST",
+          body: formData,
+        },
+      );
 
-    type CloudinaryResponse = {
-      secure_url: string;
-    };
+      if (!res.ok) {
+        throw new Error("Upload failed");
+      }
 
-    const data = (await res.json()) as CloudinaryResponse;
-    setForm((prev) => ({ ...prev, poster: data.secure_url }));
+      type CloudinaryResponse = {
+        secure_url: string;
+      };
 
-    setUploading(false);
+      const data = (await res.json()) as CloudinaryResponse;
+      setForm((prev) => ({ ...prev, poster: data.secure_url }));
+    } catch {
+      toast.error("Failed to upload poster");
+    } finally {
+      setUploading(false);
+    }
   };
 
   return (
@@ -421,7 +529,7 @@ function WebinarModal({
             onChange={(e) =>
               setForm({
                 ...form,
-                tags: e.target.value.split(",").map((t) => t.trim()),
+                tags: e.target.value.split(","),
               })
             }
           />
@@ -441,15 +549,17 @@ function WebinarModal({
         <div className="flex flex-col-reverse justify-end gap-3 border-t border-white/10 px-4 py-4 sm:flex-row sm:gap-4 sm:px-6 2xl:px-8">
           <button
             onClick={onClose}
-            className="4xl:px-5 4xl:py-3 4xl:text-lg px-3 py-2 text-xs text-white/60 hover:text-white sm:text-sm 2xl:px-4 2xl:py-2.5 2xl:text-base"
+            disabled={saving}
+            className="4xl:px-5 4xl:py-3 4xl:text-lg px-3 py-2 text-xs text-white/60 hover:text-white disabled:opacity-50 sm:text-sm 2xl:px-4 2xl:py-2.5 2xl:text-base"
           >
             Cancel
           </button>
           <button
             onClick={() => onSave(form)}
-            className="4xl:px-8 4xl:py-3 4xl:text-lg rounded-lg bg-blue-600 px-3 py-2 text-xs hover:bg-blue-500 sm:px-4 sm:text-sm 2xl:px-6 2xl:py-2.5 2xl:text-base"
+            disabled={saving}
+            className="4xl:px-8 4xl:py-3 4xl:text-lg rounded-lg bg-blue-600 px-3 py-2 text-xs hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50 sm:px-4 sm:text-sm 2xl:px-6 2xl:py-2.5 2xl:text-base"
           >
-            Save Webinar
+            {saving ? "Saving..." : "Save Webinar"}
           </button>
         </div>
       </div>

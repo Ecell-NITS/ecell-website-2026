@@ -10,7 +10,7 @@ import {
   subscribeToMockBlogLikes,
   toggleMockBlogLike,
 } from "@/lib/mock-blog-likes";
-import { blogSlug } from "@/lib/utils";
+import { blogHref, blogSlug } from "@/lib/utils";
 
 interface Blog {
   id: string;
@@ -112,9 +112,14 @@ export default function BlogCard({
     [blog.id, blog.likes, isLoggedIn, isMockBlog, userId],
   );
 
+  const blogLink =
+    blog.source === "api"
+      ? blogHref({ id: blog.id, isAccepted: true })
+      : `/blog/${blogSlug(blog.title)}`;
+
   const handleCardClick = useCallback(() => {
-    router.push(`/blog/${blogSlug(blog.title)}`);
-  }, [blog.title, router]);
+    router.push(blogLink);
+  }, [blogLink, router]);
 
   const handleCardKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -257,7 +262,7 @@ export default function BlogCard({
               type="button"
               onClick={(event) => {
                 event.stopPropagation();
-                router.push(`/blog/${blogSlug(blog.title)}`);
+                router.push(blogLink);
               }}
               className="flex shrink-0 items-center gap-1.5 text-[10px] font-bold tracking-[0.12em] text-blue-300 uppercase transition-colors hover:text-white sm:text-xs"
             >

@@ -19,7 +19,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import adminApi from "@/lib/adminApi";
-import { blogSlug } from "@/lib/utils";
+import { blogHref } from "@/lib/utils";
 import DataTable, { type DataTableColumn } from "@/components/admin/DataTable";
 import ConfirmDialog from "@/components/admin/ConfirmDialog";
 
@@ -317,7 +317,6 @@ export default function AdminBlogsPage() {
         headerClassName: "text-right",
         className: "text-right",
         render: (b) => {
-          const slug = b.title ? blogSlug(b.title) : "";
           return (
             <div className="flex flex-wrap items-center justify-end gap-2">
               <button
@@ -331,23 +330,13 @@ export default function AdminBlogsPage() {
                 <ChevronDown size={14} />
               </button>
 
-              {b.isAccepted ? (
-                <Link
-                  href={`/blog/${encodeURIComponent(slug || b.id)}`}
-                  className="flex items-center gap-1.5 rounded-lg bg-blue-600/20 px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-blue-400 transition-all hover:bg-blue-600/30"
-                >
-                  <ExternalLink size={14} />
-                  View
-                </Link>
-              ) : (
-                <Link
-                  href={`/blog/draft/${b.id}`}
-                  className="flex items-center gap-1.5 rounded-lg bg-blue-600/20 px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-blue-400 transition-all hover:bg-blue-600/30"
-                >
-                  <ExternalLink size={14} />
-                  Preview
-                </Link>
-              )}
+              <Link
+                href={blogHref(b)}
+                className="flex items-center gap-1.5 rounded-lg bg-blue-600/20 px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-blue-400 transition-all hover:bg-blue-600/30"
+              >
+                <ExternalLink size={14} />
+                {b.isAccepted ? "View" : "Preview"}
+              </Link>
 
               <button
                 onClick={() => openEdit(b)}

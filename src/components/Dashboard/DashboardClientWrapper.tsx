@@ -11,7 +11,7 @@ import Image from "next/image";
 import api from "@/lib/axios";
 
 import { Skeleton } from "@/components/ui/skeleton";
-import { blogSlug } from "@/lib/utils";
+import { blogHref } from "@/lib/utils";
 import {
   FaFacebook,
   FaInstagram,
@@ -400,10 +400,7 @@ function BlogGrid({
           blog.topicPic ??
           "https://images.unsplash.com/photo-1488190211105-8b0e65b80b4e?auto=format&q=80&w=600";
         const tags = blog.tag ? blog.tag.split(",").map((t) => t.trim()) : [];
-        const blogLink =
-          variant === "provisional"
-            ? `/blog/draft/${blog.id}`
-            : `/blog/${blogSlug(blog.title ?? "")}`;
+        const blogLink = blogHref(blog);
 
         return (
           <div

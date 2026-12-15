@@ -58,7 +58,8 @@ interface RegistrationRecord {
 
 /* ================= HARDCODED DATA ================= */
 
-const API_CONFIGURED = Boolean(process.env.NEXT_PUBLIC_API_URL);
+const EIC_API_URL = process.env.NEXT_PUBLIC_EIC_API_URL ?? "";
+const API_CONFIGURED = Boolean(EIC_API_URL);
 
 const EIC_EVENT: MainEvent = {
   id: "eic2026",
@@ -130,7 +131,7 @@ export default function AdminModulesPage() {
     setError("");
     setRegistrations([]);
     try {
-      const res = await adminApi.get(`${module.apiPath}/all`);
+      const res = await adminApi.get(`${EIC_API_URL}${module.apiPath}/all`);
       // Adapt based on backend response structure
       const responseBody = res.data as { data?: unknown[] } | unknown[];
       const data =
@@ -146,7 +147,16 @@ export default function AdminModulesPage() {
       }
     } catch (err: unknown) {
       console.error(err);
-      setError("Failed to fetch registrations from the backend.");
+      const e = err as {
+        response?: { data?: { message?: string; error?: string } };
+        message?: string;
+      };
+      const msg =
+        e?.response?.data?.message ??
+        e?.response?.data?.error ??
+        e?.message ??
+        "Failed to fetch registrations from the backend.";
+      setError(msg);
     } finally {
       setLoading(false);
     }

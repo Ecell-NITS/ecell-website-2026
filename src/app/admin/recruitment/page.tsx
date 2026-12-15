@@ -18,12 +18,12 @@ interface Application {
   techDomain?: string;
   teamSelection?: string[];
   createdAt: string;
-  user: {
+  user?: {
     id: string;
     name: string;
     email: string;
     picture?: string;
-  };
+  } | null;
 }
 
 interface Pagination {
@@ -48,11 +48,20 @@ export default function AdminRecruitmentPage() {
     try {
       const res = await api.get<{
         data: { applications: Application[]; pagination: Pagination };
-      }>("/recruitment/admin/applications?page=1&limit=10000");
+      }>("/api/recruitment/admin/applications?page=1&limit=10000");
       setApplications(res.data.data.applications);
       setTotal(res.data.data.pagination.total);
-    } catch {
-      setError("Failed to load applications. Please try again.");
+    } catch (err: unknown) {
+      const e = err as {
+        response?: { data?: { message?: string; error?: string } };
+        message?: string;
+      };
+      const msg =
+        e?.response?.data?.message ??
+        e?.response?.data?.error ??
+        e?.message ??
+        "Failed to load applications. Please try again.";
+      setError(msg);
     } finally {
       setLoading(false);
     }

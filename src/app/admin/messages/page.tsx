@@ -1,11 +1,9 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-floating-promises */
-/* eslint-disable @typescript-eslint/no-unsafe-argument */
 "use client";
 
 import { useState, useEffect, useCallback, type ReactNode } from "react";
 import { Trash2, X, Reply, Clock, Eye, Loader2, RefreshCw } from "lucide-react";
 
-import api from "~/lib/api";
+import adminApi from "@/lib/adminApi";
 
 /* ================= TYPES ================= */
 
@@ -58,7 +56,7 @@ export default function AdminMessagesPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.get<Query[]>("/api/query");
+      const res = await adminApi.get<Query[]>("/api/query");
       setQueries(res.data);
     } catch {
       setError("Failed to fetch messages. Please try again.");
@@ -76,7 +74,7 @@ export default function AdminMessagesPage() {
 
   const handleMarkRead = async (id: string) => {
     try {
-      await api.patch(`/api/query/${id}/read`);
+      await adminApi.patch(`/api/query/${id}/read`);
       setQueries((prev) =>
         prev.map((q) => (q.id === id ? { ...q, read: true } : q)),
       );
@@ -90,7 +88,7 @@ export default function AdminMessagesPage() {
 
   const handleMarkUnread = async (id: string) => {
     try {
-      await api.patch(`/api/query/${id}/unread`);
+      await adminApi.patch(`/api/query/${id}/unread`);
       setQueries((prev) =>
         prev.map((q) => (q.id === id ? { ...q, read: false } : q)),
       );
@@ -105,7 +103,7 @@ export default function AdminMessagesPage() {
   const handleDelete = async (id: string) => {
     setDeleting(true);
     try {
-      await api.delete(`/api/query/${id}`);
+      await adminApi.delete(`/api/query/${id}`);
       setQueries((prev) => prev.filter((q) => q.id !== id));
       if (activeMessage?.id === id) setActiveMessage(null);
     } catch {
@@ -130,7 +128,8 @@ export default function AdminMessagesPage() {
             disabled={loading}
             className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm text-white/70 transition hover:border-white/30 hover:text-white disabled:opacity-50"
           >
-            <RefreshCw size={14} className={loading ? "animate-spin" : "" } /> Refresh
+            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />{" "}
+            Refresh
           </button>
         </div>
 
@@ -162,7 +161,9 @@ export default function AdminMessagesPage() {
         {!loading && !error && queries.length === 0 && (
           <div className="flex flex-col items-center justify-center py-20 text-white/40">
             <p className="text-lg font-medium">No messages yet</p>
-            <p className="text-sm">Queries from the contact form will appear here.</p>
+            <p className="text-sm">
+              Queries from the contact form will appear here.
+            </p>
           </div>
         )}
 
@@ -224,160 +225,161 @@ export default function AdminMessagesPage() {
           </div>
         )}
       </main>
+
+      {/* ================= DELETE CONFIRM DIALOG ================= */}
+
+      {deleteConfirm.open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md">
+          <div className="w-full max-w-md rounded-xl border border-white/10 bg-[#121a2f] p-6 text-center shadow-xl">
+            <div className="mb-4 flex justify-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-500/20 text-red-400">
+                <Trash2 size={22} />
+              </div>
+            </div>
+
+            <h3 className="mb-2 text-lg font-semibold">Delete Message?</h3>
+            <p className="mb-6 text-sm text-white/60">
+              This message will be permanently removed. This action cannot be
+              undone.
+            </p>
+
+            <div className="flex justify-center gap-3">
+              <button
+                onClick={() => setDeleteConfirm({ open: false, queryId: null })}
+                disabled={deleting}
+                className="rounded-lg border border-white/10 px-4 py-2 text-sm text-white/70 transition hover:border-white/30 hover:text-white disabled:opacity-50"
+              >
+                Cancel
+              </button>
+
+              <button
+                onClick={() => {
+                  if (deleteConfirm.queryId) {
+                    void handleDelete(deleteConfirm.queryId);
+                  }
+                }}
+                disabled={deleting}
+                className="flex items-center gap-2 rounded-lg bg-red-600 px-5 py-2 text-sm font-semibold transition hover:bg-red-500 disabled:opacity-50"
+              >
+                {deleting && <Loader2 size={14} className="animate-spin" />}
+                {deleting ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= READ MORE POPUP ================= */}
+
+      {activeMessage && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md">
+          <div className="relative w-full max-w-xl rounded-xl border border-white/10 bg-[#121a2f] shadow-xl">
+            <button
+              onClick={() => setActiveMessage(null)}
+              className="absolute top-4 right-4 text-white/60 hover:text-white"
+            >
+              <X size={20} />
+            </button>
+
+            <div className="flex items-center gap-3 border-b border-white/10 p-5">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-600/30 text-sm font-semibold">
+                {activeMessage.name[0]}
+              </div>
+              <div>
+                <p className="text-sm font-semibold">{activeMessage.name}</p>
+                <p className="text-xs text-white/50">
+                  {activeMessage.email} • {timeAgo(activeMessage.createdAt)}
+                </p>
+              </div>
+            </div>
+
+            <div className="p-5 text-sm leading-relaxed text-white/80">
+              {activeMessage.message}
+            </div>
+
+            <div className="flex flex-col items-start justify-between gap-3 border-t border-white/10 p-5 sm:flex-row sm:items-center">
+              <button
+                onClick={() =>
+                  setCompose({
+                    open: true,
+                    to: activeMessage.email,
+                    subject: `Re: Query from ${activeMessage.name}`,
+                    body: "",
+                  })
+                }
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm hover:bg-blue-500 sm:w-auto"
+              >
+                <Reply size={16} /> Reply
+              </button>
+
+              <button
+                onClick={() => {
+                  if (activeMessage.read) {
+                    void handleMarkUnread(activeMessage.id);
+                  } else {
+                    void handleMarkRead(activeMessage.id);
+                  }
+                }}
+                className="text-sm text-white/70 hover:text-white"
+              >
+                {activeMessage.read ? "Mark as Unread" : "Mark as Read"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= EMAIL POPUP ================= */}
+
+      {compose.open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md">
+          <div className="w-full max-w-xl rounded-xl border border-white/10 bg-[#121a2f] p-6">
+            <div className="mb-4 flex justify-between">
+              <h3 className="font-semibold">Reply Email</h3>
+              <X
+                className="cursor-pointer"
+                size={20}
+                onClick={() => setCompose({ ...compose, open: false })}
+              />
+            </div>
+
+            <input
+              className="mb-3 w-full rounded border border-white/20 bg-transparent p-3 text-sm"
+              value={compose.to}
+              readOnly
+            />
+            <input
+              className="mb-3 w-full rounded border border-white/20 bg-transparent p-3 text-sm"
+              placeholder="Subject"
+              value={compose.subject}
+              onChange={(e) =>
+                setCompose({ ...compose, subject: e.target.value })
+              }
+            />
+            <textarea
+              className="mb-4 h-32 w-full rounded border border-white/20 bg-transparent p-3 text-sm"
+              placeholder="Type your reply..."
+              value={compose.body}
+              onChange={(e) => setCompose({ ...compose, body: e.target.value })}
+            />
+
+            <button
+              className="w-full rounded bg-blue-600 px-4 py-2 text-sm hover:bg-blue-500 sm:w-auto"
+              onClick={() => {
+                const subject = encodeURIComponent(compose.subject);
+                const body = encodeURIComponent(compose.body);
+                window.location.href = `mailto:${compose.to}?subject=${subject}&body=${body}`;
+                setCompose({ ...compose, open: false });
+              }}
+            >
+              Send Email
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
-
-/* ================= DELETE CONFIRM DIALOG ================= */
-
-{deleteConfirm.open && (
-  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md">
-    <div className="w-full max-w-md rounded-xl border border-white/10 bg-[#121a2f] p-6 text-center shadow-xl">
-      <div className="mb-4 flex justify-center">
-        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-500/20 text-red-400">
-          <Trash2 size={22} />
-        </div>
-      </div>
-
-      <h3 className="mb-2 text-lg font-semibold">Delete Message?</h3>
-      <p className="mb-6 text-sm text-white/60">
-        This message will be permanently removed. This action cannot be undone.
-      </p>
-
-      <div className="flex justify-center gap-3">
-        <button
-          onClick={() => setDeleteConfirm({ open: false, queryId: null })}
-          disabled={deleting}
-          className="rounded-lg border border-white/10 px-4 py-2 text-sm text-white/70 transition hover:border-white/30 hover:text-white disabled:opacity-50"
-        >
-          Cancel
-        </button>
-
-        <button
-          onClick={() => {
-            if (deleteConfirm.queryId) {
-              void handleDelete(deleteConfirm.queryId);
-            }
-          }}
-          disabled={deleting}
-          className="flex items-center gap-2 rounded-lg bg-red-600 px-5 py-2 text-sm font-semibold transition hover:bg-red-500 disabled:opacity-50"
-        >
-          {deleting && <Loader2 size={14} className="animate-spin" />}
-          {deleting ? "Deleting..." : "Delete"}
-        </button>
-      </div>
-    </div>
-  </div>
-)}
-
-/* ================= READ MORE POPUP ================= */
-
-{activeMessage && (
-  <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md">
-    <div className="relative w-full max-w-xl rounded-xl border border-white/10 bg-[#121a2f] shadow-xl">
-      <button
-        onClick={() => setActiveMessage(null)}
-        className="absolute top-4 right-4 text-white/60 hover:text-white"
-      >
-        <X size={20} />
-      </button>
-
-      <div className="flex items-center gap-3 border-b border-white/10 p-5">
-        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-600/30 text-sm font-semibold">
-          {activeMessage.name[0]}
-        </div>
-        <div>
-          <p className="text-sm font-semibold">{activeMessage.name}</p>
-          <p className="text-xs text-white/50">
-            {activeMessage.email} • {timeAgo(activeMessage.createdAt)}
-          </p>
-        </div>
-      </div>
-
-      <div className="p-5 text-sm leading-relaxed text-white/80">
-        {activeMessage.message}
-      </div>
-
-      <div className="flex flex-col items-start justify-between gap-3 border-t border-white/10 p-5 sm:flex-row sm:items-center">
-        <button
-          onClick={() =>
-            setCompose({
-              open: true,
-              to: activeMessage.email,
-              subject: `Re: Query from ${activeMessage.name}`,
-              body: "",
-            })
-          }
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm hover:bg-blue-500 sm:w-auto"
-        >
-          <Reply size={16} /> Reply
-        </button>
-
-        <button
-          onClick={() => {
-            if (activeMessage.read) {
-              void handleMarkUnread(activeMessage.id);
-            } else {
-              void handleMarkRead(activeMessage.id);
-            }
-          }}
-          className="text-sm text-white/70 hover:text-white"
-        >
-          {activeMessage.read ? "Mark as Unread" : "Mark as Read"}
-        </button>
-      </div>
-    </div>
-  </div>
-)}
-
-/* ================= EMAIL POPUP ================= */
-
-{compose.open && (
-  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md">
-    <div className="w-full max-w-xl rounded-xl border border-white/10 bg-[#121a2f] p-6">
-      <div className="mb-4 flex justify-between">
-        <h3 className="font-semibold">Reply Email</h3>
-        <X
-          className="cursor-pointer"
-          size={20}
-          onClick={() => setCompose({ ...compose, open: false })}
-        />
-      </div>
-
-      <input
-        className="mb-3 w-full rounded border border-white/20 bg-transparent p-3 text-sm"
-        value={compose.to}
-        readOnly
-      />
-      <input
-        className="mb-3 w-full rounded border border-white/20 bg-transparent p-3 text-sm"
-        placeholder="Subject"
-        value={compose.subject}
-        onChange={(e) =>
-          setCompose({ ...compose, subject: e.target.value })
-        }
-      />
-      <textarea
-        className="mb-4 h-32 w-full rounded border border-white/20 bg-transparent p-3 text-sm"
-        placeholder="Type your reply..."
-        value={compose.body}
-        onChange={(e) => setCompose({ ...compose, body: e.target.value })}
-      />
-
-      <button
-        className="w-full rounded bg-blue-600 px-4 py-2 text-sm hover:bg-blue-500 sm:w-auto"
-        onClick={() => {
-          const subject = encodeURIComponent(compose.subject);
-          const body = encodeURIComponent(compose.body);
-          window.location.href = `mailto:${compose.to}?subject=${subject}&body=${body}`;
-          setCompose({ ...compose, open: false });
-        }}
-      >
-        Send Email
-      </button>
-    </div>
-  </div>
-)}
 
 /* ================= COMPONENTS ================= */
 
@@ -419,9 +421,7 @@ function MessageCard({
   onDelete,
 }: MessageCardProps) {
   return (
-    <div
-      className="rounded-xl border border-white/10 bg-[#121a2f] p-3 shadow-sm transition hover:border-blue-500/40 hover:shadow-md sm:p-4"
-    >
+    <div className="rounded-xl border border-white/10 bg-[#121a2f] p-3 shadow-sm transition hover:border-blue-500/40 hover:shadow-md sm:p-4">
       <div className="mb-3 flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-start gap-2 sm:gap-3">
           <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-blue-600/30 text-xs font-semibold sm:h-9 sm:w-9 sm:text-sm">

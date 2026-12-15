@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-floating-promises, @typescript-eslint/no-unsafe-argument */
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-floating-promises */
 /* eslint-disable @typescript-eslint/no-unsafe-argument */
 "use client";
 
@@ -38,7 +38,7 @@ export default function AdminUsersPage() {
     targetRole: "ADMIN" | "CLIENT";
   } | null>(null);
 
-// Redirect if not admin/superadmin
+  // Redirect if not admin/superadmin
   useEffect(() => {
     if (
       !isLoading &&
@@ -242,10 +242,11 @@ export default function AdminUsersPage() {
                                 <div className="h-3 w-3 animate-spin rounded-full border border-blue-400/30 border-t-blue-400" />
                               ) : (
                                 <Shield size={14} />
-                              )
-                              Make Admin
+                              )}
+                              <span>Make Admin</span>
                             </button>
                           )}
+
                           {u.role !== "CLIENT" && (
                             <button
                               onClick={() =>
@@ -261,8 +262,8 @@ export default function AdminUsersPage() {
                                 <div className="h-3 w-3 animate-spin rounded-full border border-gray-400/30 border-t-gray-400" />
                               ) : (
                                 <ShieldOff size={14} />
-                              )
-                              Make Client
+                              )}
+                              <span>Make Client</span>
                             </button>
                           )}
                         </>
@@ -286,7 +287,7 @@ export default function AdminUsersPage() {
             <div className="mx-4 w-full max-w-md rounded-2xl border border-white/10 bg-[#0f1729] p-6 shadow-2xl">
               <div className="mb-4 flex items-center gap-3">
                 <div
-                  className={`flex h-10 w-10 items-center justify-center rounded-flow ${
+                  className={`rounded-flow flex h-10 w-10 items-center justify-center ${
                     roleDialog.targetRole === "ADMIN"
                       ? "bg-blue-500/20"
                       : "bg-yellow-500/20"
@@ -305,15 +306,14 @@ export default function AdminUsersPage() {
                       : "Demote to Client"}
                   </h3>
                   <p className="text-xs text-gray-400">
-                    This will change the user's permissions
+                    This will change the user&apos;s permissions
                   </p>
                 </div>
               </div>
 
               <p className="mb-4 text-sm text-gray-300">
                 Are you sure you want to{" "}
-                {roleDialog.targetRole === "ADMIN" ? "promote" : "demote"}
-                {" "}
+                {roleDialog.targetRole === "ADMIN" ? "promote" : "demote"}{" "}
                 <span className="font-semibold text-white">
                   {roleDialog.user.name ?? roleDialog.user.email}
                 </span>
@@ -325,7 +325,8 @@ export default function AdminUsersPage() {
                 <span className="font-semibold text-white">
                   {roleDialog.targetRole}
                 </span>
-                ?</p>
+                ?
+              </p>
 
               <div className="flex justify-end gap-3">
                 <button

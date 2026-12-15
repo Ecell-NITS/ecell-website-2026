@@ -1,16 +1,47 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-floating-promises */
-/* eslint-disable @typescript-eslint/no-unsafe-argument */
 "use client";
 
 import { useMemo, useState } from "react";
-import { Database, ShieldAlert } from "lucide-react";
+import {
+  Database,
+  ShieldAlert,
+  Rocket,
+  Gavel,
+  BrainCircuit,
+  Building2,
+  Megaphone,
+  Gamepad2,
+  ArrowRight,
+  ChevronLeft,
+  Download,
+  Search,
+  Loader2,
+  type LucideIcon,
+} from "lucide-react";
 
 import * as XLSX from "xlsx";
-import axios from "axios";
+import adminApi from "@/lib/adminApi";
 
 /* ================= TYPES ================= */
 
 type View = "EVENTS" | "MODULES" | "RESPONSES";
+
+interface MainEvent {
+  id: string;
+  name: string;
+  desc: string;
+  status: string;
+  icon: LucideIcon;
+  iconColor: string;
+}
+
+interface EventModule {
+  id: string;
+  name: string;
+  desc: string;
+  apiPath: string;
+  icon: LucideIcon;
+  iconColor: string;
+}
 
 interface Member {
   name: string;
@@ -29,6 +60,8 @@ interface RegistrationRecord {
 }
 
 /* ================= HARDCODED DATA ================= */
+
+const API_CONFIGURED = Boolean(process.env.NEXT_PUBLIC_API_URL);
 
 const EIC_EVENT: MainEvent = {
   id: "eic2026",
@@ -85,10 +118,11 @@ const MODULES: EventModule[] = [
 /* ================= PAGE ================= */
 
 export default function AdminModulesPage() {
-  const { user } = useAuth();
   const [view, setView] = useState<View>("EVENTS");
   const [selectedEvent, setSelectedEvent] = useState<MainEvent | null>(null);
-  const [selectedModule, setSelectedModule] = useState<EventModule | null>(null);
+  const [selectedModule, setSelectedModule] = useState<EventModule | null>(
+    null,
+  );
 
   const [search, setSearch] = useState("");
   const [registrations, setRegistrations] = useState<RegistrationRecord[]>([]);
@@ -100,7 +134,7 @@ export default function AdminModulesPage() {
     setError("");
     setRegistrations([]);
     try {
-      const res = await axios.get(`${API_BASE}${module.apiPath}/all`);
+      const res = await adminApi.get(`${module.apiPath}/all`);
       // Adapt based on backend response structure
       const responseBody = res.data as { data?: unknown[] } | unknown[];
       const data =
@@ -178,7 +212,7 @@ export default function AdminModulesPage() {
       // Add "other" fields (ensuring dates format properly)
       otherKeysArray.forEach((k) => {
         let val = r[k] ?? "";
-        if (typeof val === "string" && /^\\d{4}-\\d{2}-\\d{2}T/.test(val)) {
+        if (typeof val === "string" && /^\d{4}-\d{2}-\d{2}T/.test(val)) {
           const date = new Date(val);
           if (!isNaN(date.getTime())) {
             val = new Intl.DateTimeFormat("en-IN", {
@@ -306,7 +340,8 @@ export default function AdminModulesPage() {
                   Please contact the
                   <span className="font-semibold text-blue-400">
                     Technical Team
-                  </span> for further details or to restore access.
+                  </span>{" "}
+                  for further details or to restore access.
                 </p>
               </div>
             </>
@@ -460,8 +495,6 @@ export default function AdminModulesPage() {
                   const { id, branch, contactEmail, members, ...otherFields } =
                     doc;
 
-                  // Filter out unwanted internal fields like createdAt or updatedAt if desired, but here we just render them
-                  // if they exist
                   return (
                     <div
                       key={id || idx}
@@ -508,46 +541,44 @@ export default function AdminModulesPage() {
                               Other Details
                             </p>
                             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                              {Object.entries(otherFields).map(
-                                ([key, val]) => {
-                                  // Ignore objects or arrays for simple rendering
-                                  if (val !== null && typeof val === "object") {
-                                    return null;
-                                  }
-
-                                  let displayValue = String(val);
-                                  // Format dates nicely if they are valid ISO date strings
-                                  if (
-                                    typeof val === "string" &&
-                                    /^\d{4}-\d{2}-\d{2}T/.test(val)
-                                  ) {
-                                    const date = new Date(val);
-                    if (!isNaN(date.getTime())) {
-                      displayValue = new Intl.DateTimeFormat(
-                        "en-IN",
-                        {
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                        },
-                      ).format(date);
-                    }
-                                  }
-
-                                  return (
-                                    <div
-                                      key={key}
-                                      className="flex flex-col justify-center rounded bg-black/20 p-2.5"
-                                    >
-                                      <p className="mb-0.5 truncate text-[10px] font-semibold text-white/40 uppercase">
-                                        {key}
-                                      </p>
-                                      <p className="text-sm font-medium break-words text-white/90">
-                                        {displayValue}
-                                      </p>
-                                    </div>
-                                  );
+                              {Object.entries(otherFields).map(([key, val]) => {
+                                // Ignore objects or arrays for simple rendering
+                                if (val !== null && typeof val === "object") {
+                                  return null;
                                 }
-                              )}
+
+                                let displayValue = String(val);
+                                // Format dates nicely if they are valid ISO date strings
+                                if (
+                                  typeof val === "string" &&
+                                  /^\d{4}-\d{2}-\d{2}T/.test(val)
+                                ) {
+                                  const date = new Date(val);
+                                  if (!isNaN(date.getTime())) {
+                                    displayValue = new Intl.DateTimeFormat(
+                                      "en-IN",
+                                      {
+                                        dateStyle: "medium",
+                                        timeStyle: "short",
+                                      },
+                                    ).format(date);
+                                  }
+                                }
+
+                                return (
+                                  <div
+                                    key={key}
+                                    className="flex flex-col justify-center rounded bg-black/20 p-2.5"
+                                  >
+                                    <p className="mb-0.5 truncate text-[10px] font-semibold text-white/40 uppercase">
+                                      {key}
+                                    </p>
+                                    <p className="text-sm font-medium break-words text-white/90">
+                                      {displayValue}
+                                    </p>
+                                  </div>
+                                );
+                              })}
                             </div>
                           </div>
                         )}
@@ -575,13 +606,14 @@ export default function AdminModulesPage() {
                                         <p className="mt-0.5 text-[10px] tracking-wide text-blue-400 uppercase">
                                           {m.role}
                                         </p>
-                                      )
-                                      }
+                                      )}
                                     </div>
                                     <div className="flex flex-wrap gap-4 text-xs">
                                       {m.year !== undefined && (
                                         <div>
-                                          <span className="text-white/40">Year: </span>
+                                          <span className="text-white/40">
+                                            Year:{" "}
+                                          </span>
                                           <span className="text-white/80">
                                             {m.year}
                                           </span>
@@ -602,8 +634,7 @@ export default function AdminModulesPage() {
                                 ))}
                               </div>
                             </div>
-                          )
-                        }
+                          )}
                       </div>
                     </div>
                   );
@@ -623,18 +654,3 @@ export default function AdminModulesPage() {
     </div>
   );
 }
-
-/* ================= ICONS ================= */
-
-import Rocket from "lucide-react";
-import Gavel from "lucide-react";
-import BrainCircuit from "lucide-react";
-import Building2 from "lucide-react";
-import Megaphone from "lucide-react";
-import Gamepad2 from "lucide-react";
-import ArrowRight from "lucide-react";
-import ChevronLeft from "lucide-react";
-import Download from "lucide-react";
-import ShieldAlert from "lucide-react";
-import Search from "lucide-react";
-import Loader2 from "lucide-react";

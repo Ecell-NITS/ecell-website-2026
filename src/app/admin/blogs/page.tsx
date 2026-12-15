@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-floating-promises */
-/* eslint-disable @typescript-eslint/no-unsafe-argument */
+
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
@@ -57,7 +57,7 @@ export default function AdminBlogsPage() {
     blog: ApiBlog;
   } | null>(null);
 
-// Redirect if not admin/superadmin
+  // Redirect if not admin/superadmin
   useEffect(() => {
     if (
       !isLoading &&
@@ -185,7 +185,8 @@ export default function AdminBlogsPage() {
                 Blog Management
               </h1>
               <p className="mt-1 text-white/60">
-                {blogs.length} total · {pendingCount} pending · {acceptedCount} accepted
+                {blogs.length} total · {pendingCount} pending · {acceptedCount}{" "}
+                accepted
               </p>
             </div>
 
@@ -210,14 +211,14 @@ export default function AdminBlogsPage() {
         {/* Filter Tabs */}
 
         <div className="mt-4 flex gap-2">
-          {["all", "pending", "accepted"] as FilterType[]}.map((f) => (
+          {(["all", "pending", "accepted"] as FilterType[]).map((f) => (
             <button
               key={f}
               onClick={() => setFilter(f)}
               className={`rounded-lg px-4 py-2 text-xs font-bold tracking-wide uppercase transition-all ${
                 filter === f
                   ? "bg-blue-600 text-white shadow-lg shadow-blue-600/30"
-                  : "bg-white/5 text-white/60 hover:bg-white/10 hover:text-white"`
+                  : "bg-white/5 text-white/60 hover:bg-white/10 hover:text-white"
               }`}
             >
               {f}
@@ -227,9 +228,10 @@ export default function AdminBlogsPage() {
                 </span>
               )}
             </button>
-          ))
+          ))}
         </div>
-</        {/* Blog List */}
+
+        {/* Blog List */}
 
         {loading ? (
           <div className="space-y-3">
@@ -268,7 +270,7 @@ export default function AdminBlogsPage() {
                         <Clock size={12} />
                         Pending
                       </span>
-                    )
+                    )}
                   </div>
 
                   {/* Title & Meta */}
@@ -309,10 +311,7 @@ export default function AdminBlogsPage() {
                       className="flex items-center gap-1 rounded-lg bg-white/10 px-3 py-1.5 text-xs text-white/70 transition-all hover:bg-white/20 hover:text-white"
                     >
                       <Eye size={14} />
-                      <ChevronDown
-                        size={14}
-                        className={`transition-transform ${expandedId === blog.id ? "rotate-180" : ""}`}
-                      />
+                      <ChevronDown size={14} className="transition-transform" />
                     </button>
 
                     {/* Full Preview (open blog page) */}
@@ -353,7 +352,7 @@ export default function AdminBlogsPage() {
                           <div className="h-3 w-3 animate-spin rounded-full border border-green-400/30 border-t-green-400" />
                         ) : (
                           <CheckCircle size={14} />
-                        )
+                        )}
                         Approve
                       </button>
                     )}
@@ -370,7 +369,7 @@ export default function AdminBlogsPage() {
                           <div className="h-3 w-3 animate-spin rounded-full border border-red-400/30 border-t-red-400" />
                         ) : (
                           <XCircle size={14} />
-                        )
+                        )}
                         Reject
                       </button>
                     )}
@@ -387,7 +386,7 @@ export default function AdminBlogsPage() {
                           <div className="h-3 w-3 animate-spin rounded-full border border-red-400/30 border-t-red-400" />
                         ) : (
                           <Trash2 size={14} />
-                        )
+                        )}
                         Delete
                       </button>
                     )}
@@ -423,7 +422,7 @@ export default function AdminBlogsPage() {
             <div className="mx-4 w-full max-w-md rounded-2xl border border-white/10 bg-[#0f1729] p-6 shadow-2xl">
               <div className="mb-4 flex items-center gap-3">
                 <div
-                  className={`flex h-10 w-10 items-center justify-center rounded-flow ${
+                  className={`rounded-flow flex h-10 w-10 items-center justify-center ${
                     dialog.type === "approve"
                       ? "bg-green-500/20"
                       : "bg-red-500/20"
@@ -454,17 +453,16 @@ export default function AdminBlogsPage() {
                   <>
                     Are you sure you want to approve{" "}
                     <span className="font-semibold text-white">
-                      "{dialog.blog.title}"
+                      &quot;{dialog.blog.title}&quot;
                     </span>
                     ? It will be visible to all users.
                   </>
                 ) : (
                   <>
                     Are you sure you want to{" "}
-                    {dialog.type === "reject" ? "reject" : "delete"}
-                    {" "}
+                    {dialog.type === "reject" ? "reject" : "delete"}{" "}
                     <span className="font-semibold text-white">
-                      "{dialog.blog.title}"
+                      &quot;{dialog.blog.title}&quot;
                     </span>
                     ? This will permanently remove the blog.
                   </>
@@ -489,13 +487,14 @@ export default function AdminBlogsPage() {
                 <button
                   onClick={() => {
                     if (dialog.type === "approve") handleApprove(dialog.blog);
-                    else if (dialog.type === "reject") handleReject(dialog.blog);
+                    else if (dialog.type === "reject")
+                      handleReject(dialog.blog);
                     else handleDelete(dialog.blog);
                   }}
                   className={`rounded-lg px-4 py-2 text-sm font-semibold transition-all ${
                     dialog.type === "approve"
                       ? "bg-green-600 text-white hover:bg-green-700"
-                      : "bg-red-600 text-white hover:bg-red-700"`
+                      : "bg-red-600 text-white hover:bg-red-700"
                   }`}
                 >
                   {dialog.type === "approve"

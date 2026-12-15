@@ -1,9 +1,7 @@
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
-/* eslint-disable @typescript-eslint/no-unsafe-call */
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import toast from "react-hot-toast";
 
@@ -12,6 +10,7 @@ const ALLOWED_PATHS_FOR_TEAM_LEADER = ["/admin/team", "/admin/settings"];
 export default function AdminGuard() {
   const { user, loading } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     if (loading) return;
@@ -32,7 +31,7 @@ export default function AdminGuard() {
     // TEAM_LEADER role - only allow specific paths
     if (user.role === "TEAM_LEADER") {
       const isAllowedPath = ALLOWED_PATHS_FOR_TEAM_LEADER.some((path) =>
-        router.pathname.startsWith(path),
+        pathname.startsWith(path),
       );
 
       if (!isAllowedPath) {
@@ -43,7 +42,7 @@ export default function AdminGuard() {
     }
 
     // ADMIN and SUPERADMIN - allow access
-  }, [user, loading, router]);
+  }, [user, loading, router, pathname]);
 
   // Return null while loading or after check completes
   return null;

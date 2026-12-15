@@ -11,7 +11,6 @@ import {
   FileText,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import AdminNavigation from "./AdminNavigation";
 
 /* ================= PAGE ================= */
 export default function AdminDashboardPage() {
@@ -30,8 +29,6 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="flex min-h-screen bg-linear-to-br from-[#0b1220] to-[#060b16] text-white">
-      <AdminNavigation active="dashboard" mobileMenu={false} />
-
       {/* Main Content */}
       <main className="flex w-full flex-col items-center justify-center px-4 pt-20 pb-8 sm:px-6 lg:ml-64 lg:pt-8 xl:px-8 2xl:ml-72 2xl:px-10 2xl:pt-10">
         {/* Welcome Message */}

@@ -2,19 +2,23 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { BarChart3, LogOut, Menu, X, Users, FileText } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
 interface AdminNavigationProps {
-  mobileMenu: boolean;
-  active: string;
+  mobileMenu?: boolean;
+  active?: string;
 }
 
-export default function AdminNavigation({
-  mobileMenu: _initialMobileMenu,
-  active,
-}: AdminNavigationProps) {
+export default function AdminNavigation({ active }: AdminNavigationProps) {
+  const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
+  const activeId =
+    active ??
+    (pathname === "/admin"
+      ? "dashboard"
+      : (pathname.split("/")[2] ?? "dashboard"));
   const { logout } = useAuth();
 
   const navItems = [
@@ -63,7 +67,7 @@ export default function AdminNavigation({
         <nav className="flex-1 space-y-2 2xl:space-y-3">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const isActive = active === item.id;
+            const isActive = activeId === item.id;
 
             return (
               <Link
@@ -124,7 +128,7 @@ export default function AdminNavigation({
           <nav className="flex flex-col space-y-2 p-4 sm:p-6">
             {navItems.map((item) => {
               const Icon = item.icon;
-              const isActive = active === item.id;
+              const isActive = activeId === item.id;
 
               return (
                 <Link

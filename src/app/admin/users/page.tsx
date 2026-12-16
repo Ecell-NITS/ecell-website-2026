@@ -5,7 +5,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import { Shield, ShieldOff, Users } from "lucide-react";
+import { Crown, Shield, ShieldOff, Users } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
 import api from "@/lib/axios";
@@ -27,7 +27,16 @@ interface ApiUser {
   email: string;
   role: string;
   department?: string | null;
+  teamId?: string | null;
+  ledTeam?: { id: string; name: string; slug: string } | null;
   createdAt: string;
+}
+
+interface ApiTeam {
+  id: string;
+  name: string;
+  slug: string;
+  isActive: boolean;
 }
 
 export default function AdminUsersPage() {
@@ -42,6 +51,14 @@ export default function AdminUsersPage() {
     user: ApiUser;
     targetRole: "ADMIN" | "CLIENT";
   } | null>(null);
+  const [teams, setTeams] = useState<ApiTeam[]>([]);
+  const [leadDialog, setLeadDialog] = useState<{
+    user: ApiUser;
+    teamId: string;
+  } | null>(null);
+  const [savingLead, setSavingLead] = useState(false);
+
+  const isSuperAdmin = authUser?.role === "SUPERADMIN";
 
   // Redirect if not admin/superadmin
   useEffect(() => {
@@ -70,6 +87,57 @@ export default function AdminUsersPage() {
     };
     fetchUsers();
   }, [authUser]);
+
+  // Teams for the lead picker (SUPERADMIN only).
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    const loadTeams = async () => {
+      try {
+        const { data } = await api.get<{ data?: ApiTeam[] }>("/admin/teams");
+        setTeams((data.data ?? []).filter((team) => team.isActive));
+      } catch {
+        // Picker stays empty if the list fails. The API call will report it.
+      }
+    };
+    void loadTeams();
+  }, [isSuperAdmin]);
+
+  const handleMakeLead = async () => {
+    if (!leadDialog?.teamId) return;
+    const { user, teamId } = leadDialog;
+    setSavingLead(true);
+    try {
+      const { data } = await api.put<{
+        message?: string;
+        data?: {
+          role: string;
+          teamId: string;
+          ledTeam?: { id: string; name: string; slug: string } | null;
+        };
+      }>(`/admin/make-team-lead/${user.id}`, { teamId });
+      const updated = data.data;
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.id === user.id
+            ? {
+                ...u,
+                role: updated?.role ?? "TEAM_LEADER",
+                teamId: updated?.teamId ?? teamId,
+                ledTeam: updated?.ledTeam ?? u.ledTeam,
+              }
+            : u,
+        ),
+      );
+      toast.success(
+        data.message ?? "User is now a team lead. They must log in again.",
+      );
+      setLeadDialog(null);
+    } catch (err: unknown) {
+      toast.error(errorText(err, "Failed to make team lead"));
+    } finally {
+      setSavingLead(false);
+    }
+  };
 
   const handleRoleChange = async () => {
     if (!roleDialog) return;
@@ -137,6 +205,8 @@ export default function AdminUsersPage() {
         return "bg-red-500/20 text-red-400 border-red-500/30";
       case "ADMIN":
         return "bg-blue-500/20 text-blue-400 border-blue-500/30";
+      case "TEAM_LEADER":
+        return "bg-purple-500/20 text-purple-300 border-purple-500/30";
       default:
         return "bg-gray-500/20 text-gray-400 border-gray-500/30";
     }
@@ -165,11 +235,16 @@ export default function AdminUsersPage() {
         header: "Role",
         value: (u) => u.role,
         render: (u) => (
-          <span
-            className={`inline-block rounded-full border px-3 py-1 text-xs font-bold uppercase ${getRoleBadge(u.role)}`}
-          >
-            {u.role}
-          </span>
+          <div>
+            <span
+              className={`inline-block rounded-full border px-3 py-1 text-xs font-bold uppercase ${getRoleBadge(u.role)}`}
+            >
+              {u.role === "TEAM_LEADER" ? "Team Lead" : u.role}
+            </span>
+            {u.role === "TEAM_LEADER" && u.ledTeam?.name && (
+              <p className="mt-1 text-[11px] text-gray-400">{u.ledTeam.name}</p>
+            )}
+          </div>
         ),
       },
       {
@@ -219,6 +294,22 @@ export default function AdminUsersPage() {
               <span className="text-xs text-gray-500 italic">You</span>
             ) : (
               <>
+                {isSuperAdmin && u.role === "CLIENT" && (
+                  <button
+                    onClick={() =>
+                      setLeadDialog({
+                        user: u,
+                        teamId: u.teamId ?? "",
+                      })
+                    }
+                    disabled={updatingId === u.id || savingLead}
+                    className="flex items-center gap-1.5 rounded-lg bg-purple-600/20 px-3 py-1.5 text-xs font-semibold text-purple-300 transition-all hover:bg-purple-600/30 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Crown size={14} />
+                    <span>Make Lead</span>
+                  </button>
+                )}
+
                 {u.role !== "ADMIN" && (
                   <button
                     onClick={() =>
@@ -258,12 +349,12 @@ export default function AdminUsersPage() {
         ),
       },
     ],
-    [authUser?.id, updatingId, savingDeptId],
+    [authUser?.id, isSuperAdmin, updatingId, savingDeptId, savingLead],
   );
 
   return (
     <div className="flex min-h-screen bg-linear-to-br from-[#0b1220] to-[#060b16] text-white">
-      <main className="flex w-full flex-col items-center justify-center px-4 pt-20 pb-8 sm:px-6 lg:ml-64 lg:pt-8 xl:px-8 2xl:ml-72 2xl:px-10 2xl:pt-10">
+      <main className="admin-main flex min-w-0 flex-1 flex-col items-center justify-center px-4 pt-20 pb-8 sm:px-6 lg:pt-8 xl:px-8 2xl:px-10 2xl:pt-10">
         {/* Header */}
         <div className="mb-6 w-full max-w-6xl">
           <h1 className="flex items-center gap-3 text-2xl font-bold sm:text-3xl">
@@ -304,6 +395,74 @@ export default function AdminUsersPage() {
             }
           />
         </div>
+
+        {leadDialog && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
+            <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0f172a] p-6 text-white shadow-2xl">
+              <h2 className="flex items-center gap-2 text-lg font-bold">
+                <Crown size={18} className="text-purple-300" />
+                Make team lead
+              </h2>
+              <p className="mt-2 text-sm text-gray-400">
+                Pick the team for{" "}
+                <span className="font-semibold text-white">
+                  {leadDialog.user.name ?? leadDialog.user.email}
+                </span>
+                . Their role becomes Team Lead. They must log in again.
+              </p>
+              <label
+                htmlFor="lead-team"
+                className="mt-4 mb-1 block text-xs tracking-wide text-gray-400 uppercase"
+              >
+                Team
+              </label>
+              <select
+                id="lead-team"
+                value={leadDialog.teamId}
+                onChange={(e) =>
+                  setLeadDialog({ ...leadDialog, teamId: e.target.value })
+                }
+                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none focus:border-blue-500/40"
+              >
+                <option value="" className="bg-[#0f172a]">
+                  Select a team
+                </option>
+                {teams.map((team) => (
+                  <option
+                    key={team.id}
+                    value={team.id}
+                    className="bg-[#0f172a]"
+                  >
+                    {team.name}
+                  </option>
+                ))}
+              </select>
+              {teams.length === 0 && (
+                <p className="mt-2 text-xs text-amber-300">
+                  No active teams loaded. Check the backend teams list.
+                </p>
+              )}
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={savingLead}
+                  onClick={() => setLeadDialog(null)}
+                  className="rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/70 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={savingLead || !leadDialog.teamId}
+                  onClick={() => void handleMakeLead()}
+                  className="rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-purple-500 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {savingLead ? "Saving..." : "Make team lead"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <ConfirmDialog
           open={roleDialog !== null}

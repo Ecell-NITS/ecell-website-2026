@@ -12,7 +12,10 @@ import {
   Mail,
   Menu,
   MessageSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
   Users,
+  UsersRound,
   Video,
   X,
   type LucideIcon,
@@ -48,6 +51,13 @@ const NAV_ITEMS: NavItem[] = [
     href: "/admin/users",
     icon: Users,
     roles: ADMIN_ROLES,
+  },
+  {
+    id: "team",
+    label: "Team",
+    href: "/admin/team",
+    icon: UsersRound,
+    roles: [...ADMIN_ROLES, "TEAM_LEADER"],
   },
   {
     id: "blogs",
@@ -106,7 +116,22 @@ export default function AdminNavigation({ active }: AdminNavigationProps) {
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [collapsed, setCollapsed] = useState(false);
   const { user, logout } = useAuth();
+
+  // Restore the saved desktop sidebar state.
+  useEffect(() => {
+    setCollapsed(window.localStorage.getItem("adminNavCollapsed") === "1");
+  }, []);
+
+  // Tell the page content to move when the sidebar collapses.
+  useEffect(() => {
+    document.body.classList.toggle("admin-nav-collapsed", collapsed);
+    window.localStorage.setItem("adminNavCollapsed", collapsed ? "1" : "0");
+    return () => {
+      document.body.classList.remove("admin-nav-collapsed");
+    };
+  }, [collapsed]);
 
   const activeId =
     active ??
@@ -156,14 +181,39 @@ export default function AdminNavigation({ active }: AdminNavigationProps) {
 
   return (
     <>
-      <aside className="4xl:w-80 4xl:p-10 fixed top-0 left-0 hidden h-screen w-64 flex-col border-r border-white/10 bg-gradient-to-b from-[#0f152a] to-[#0a0f1a] p-6 lg:flex 2xl:w-72 2xl:p-8">
-        {/* Logo */}
-        <h1 className="4xl:text-3xl 4xl:mb-12 mb-8 bg-gradient-to-r from-blue-400 to-blue-600 bg-clip-text text-xl font-bold text-transparent 2xl:mb-10 2xl:text-2xl">
-          Admin
-        </h1>
+      <aside
+        className={`fixed top-0 left-0 hidden h-screen flex-col border-r border-white/10 bg-gradient-to-b from-[#0f152a] to-[#0a0f1a] transition-[width,padding] duration-200 lg:flex ${
+          collapsed ? "w-20 items-center p-4" : "w-64 p-6 2xl:w-72 2xl:p-8"
+        }`}
+      >
+        {/* Logo + collapse toggle */}
+        <div
+          className={`mb-8 flex w-full items-center ${
+            collapsed ? "justify-center" : "justify-between"
+          }`}
+        >
+          {!collapsed && (
+            <h1 className="bg-gradient-to-r from-blue-400 to-blue-600 bg-clip-text text-xl font-bold text-transparent 2xl:text-2xl">
+              Admin
+            </h1>
+          )}
+          <button
+            type="button"
+            onClick={() => setCollapsed((prev) => !prev)}
+            title={collapsed ? "Expand menu" : "Collapse menu"}
+            aria-label={collapsed ? "Expand admin menu" : "Collapse admin menu"}
+            className="rounded-lg p-2 text-white/60 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            {collapsed ? (
+              <PanelLeftOpen size={20} />
+            ) : (
+              <PanelLeftClose size={20} />
+            )}
+          </button>
+        </div>
 
         {/* Navigation Items */}
-        <nav className="flex-1 space-y-2 2xl:space-y-3">
+        <nav className="w-full flex-1 space-y-2 2xl:space-y-3">
           {visibleItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeId === item.id;
@@ -172,18 +222,27 @@ export default function AdminNavigation({ active }: AdminNavigationProps) {
               <Link
                 key={item.id}
                 href={item.href}
-                className={`4xl:px-6 4xl:py-5 4xl:text-lg flex items-center gap-3 rounded-lg px-4 py-3 text-sm transition-all duration-200 2xl:px-5 2xl:py-4 2xl:text-base ${
+                title={collapsed ? item.label : undefined}
+                className={`flex items-center rounded-lg text-sm transition-all duration-200 ${
+                  collapsed
+                    ? "justify-center px-2 py-3"
+                    : "gap-3 px-4 py-3 2xl:px-5 2xl:py-4 2xl:text-base"
+                } ${
                   isActive
                     ? "bg-blue-600 text-white shadow-lg shadow-blue-600/30"
                     : "text-white/60 hover:bg-white/5 hover:text-white"
                 }`}
               >
-                <Icon
-                  size={18}
-                  className="4xl:w-6 4xl:h-6 flex-shrink-0 2xl:h-5 2xl:w-5"
-                />
-                <span>{item.label}</span>
-                {item.id === "messages" && <UnreadBadge count={unreadCount} />}
+                <span className="relative flex flex-shrink-0 items-center justify-center">
+                  <Icon size={18} className="2xl:h-5 2xl:w-5" />
+                  {collapsed && item.id === "messages" && unreadCount > 0 && (
+                    <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-red-500" />
+                  )}
+                </span>
+                {!collapsed && <span>{item.label}</span>}
+                {!collapsed && item.id === "messages" && (
+                  <UnreadBadge count={unreadCount} />
+                )}
               </Link>
             );
           })}
@@ -192,13 +251,15 @@ export default function AdminNavigation({ active }: AdminNavigationProps) {
         {/* Logout Button */}
         <button
           onClick={logout}
-          className="4xl:px-6 4xl:py-5 4xl:text-lg flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm text-white/60 transition-all duration-200 hover:bg-white/5 hover:text-white 2xl:px-5 2xl:py-4 2xl:text-base"
+          title={collapsed ? "Logout" : undefined}
+          className={`flex w-full items-center rounded-lg text-sm text-white/60 transition-all duration-200 hover:bg-white/5 hover:text-white ${
+            collapsed
+              ? "justify-center px-2 py-3"
+              : "gap-3 px-4 py-3 2xl:px-5 2xl:py-4 2xl:text-base"
+          }`}
         >
-          <LogOut
-            size={18}
-            className="4xl:w-6 4xl:h-6 flex-shrink-0 2xl:h-5 2xl:w-5"
-          />
-          Logout
+          <LogOut size={18} className="flex-shrink-0 2xl:h-5 2xl:w-5" />
+          {!collapsed && <span>Logout</span>}
         </button>
       </aside>
 

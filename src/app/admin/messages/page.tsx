@@ -236,7 +236,7 @@ export default function AdminMessagesPage() {
 
   return (
     <div className="flex min-h-screen bg-gradient-to-br from-[#0b1220] to-[#060b16] text-white">
-      <main className="4xl:ml-80 flex-1 p-4 pt-20 sm:p-6 sm:pt-24 lg:ml-64 lg:p-8 2xl:ml-72">
+      <main className="admin-main min-w-0 flex-1 p-4 pt-20 sm:p-6 sm:pt-24 lg:p-8">
         {/* Header */}
         <div className="mb-6 flex items-center justify-between sm:mb-8">
           <h1 className="text-xl font-semibold sm:text-2xl lg:text-3xl">

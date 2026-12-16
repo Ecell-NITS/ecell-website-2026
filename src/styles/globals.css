@@ -404,3 +404,26 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Admin panel: main content offset follows the collapsible sidebar. */
+.admin-main {
+  transition: margin-left 200ms ease;
+}
+
+@media (min-width: 1024px) {
+  .admin-main {
+    margin-left: 16rem;
+  }
+  body.admin-nav-collapsed .admin-main {
+    margin-left: 5rem;
+  }
+}
+
+@media (min-width: 1536px) {
+  .admin-main {
+    margin-left: 18rem;
+  }
+  body.admin-nav-collapsed .admin-main {
+    margin-left: 5rem;
+  }
+}

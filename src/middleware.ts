@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const protectedRoutes = ["/dashboard"];
+const protectedRoutes = ["/dashboard", "/admin/:path*"];
 const authRoutes = [
   "/login",
   "/signup",
@@ -41,5 +41,6 @@ export const config = {
     "/signup",
     "/forgot-password",
     "/google-callback",
+    "/admin/:path*",
   ],
 };

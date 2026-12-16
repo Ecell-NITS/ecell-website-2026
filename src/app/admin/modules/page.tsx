@@ -1,32 +1,44 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import AdminNavigation from "../AdminNavigation";
 import {
-  Rocket,
-  Search,
-  Download,
-  ChevronLeft,
-  ArrowRight,
   Database,
-  Building2,
+  ShieldAlert,
+  Rocket,
+  Gavel,
   BrainCircuit,
+  Building2,
   Megaphone,
   Gamepad2,
-  Gavel,
-  Loader2,
+  ArrowRight,
+  ChevronLeft,
+  type LucideIcon,
 } from "lucide-react";
-import * as XLSX from "xlsx";
-import axios from "axios";
 
-import { ShieldAlert } from "lucide-react";
-
-const EIC_API_URL = process.env.NEXT_PUBLIC_EIC_API_URL;
-const API_CONFIGURED = !!EIC_API_URL;
-const API_BASE = (EIC_API_URL ?? "http://localhost:4000").replace(/\/+$/, "");
+import adminApi from "@/lib/adminApi";
+import DataTable, { type DataTableColumn } from "@/components/admin/DataTable";
 
 /* ================= TYPES ================= */
+
 type View = "EVENTS" | "MODULES" | "RESPONSES";
+
+interface MainEvent {
+  id: string;
+  name: string;
+  desc: string;
+  status: string;
+  icon: LucideIcon;
+  iconColor: string;
+}
+
+interface EventModule {
+  id: string;
+  name: string;
+  desc: string;
+  apiPath: string;
+  icon: LucideIcon;
+  iconColor: string;
+}
 
 interface Member {
   name: string;
@@ -44,25 +56,11 @@ interface RegistrationRecord {
   [key: string]: unknown; // Allow other dynamic fields
 }
 
-interface EventModule {
-  id: string;
-  name: string;
-  desc: string;
-  apiPath: string;
-  icon: React.ComponentType<{ size?: number; className?: string }>;
-  iconColor: string;
-}
-
-interface MainEvent {
-  id: string;
-  name: string;
-  desc: string;
-  status: string;
-  icon: React.ComponentType<{ size?: number; className?: string }>;
-  iconColor: string;
-}
-
 /* ================= HARDCODED DATA ================= */
+
+const EIC_API_URL = process.env.NEXT_PUBLIC_EIC_API_URL ?? "";
+const API_CONFIGURED = Boolean(EIC_API_URL);
+
 const EIC_EVENT: MainEvent = {
   id: "eic2026",
   name: "EIC 2026",
@@ -87,7 +85,7 @@ const MODULES: EventModule[] = [
     desc: "Utility Property Quiz Event",
     apiPath: "/api/stakes-business",
     icon: BrainCircuit,
-    iconColor: "bg-blue-500/20 text-blue-400",
+    iconColor: "bg-blue-500/20 text-blue-500",
   },
   {
     id: "campus-capitalist",
@@ -95,7 +93,7 @@ const MODULES: EventModule[] = [
     desc: "Premium Property Pitch Event",
     apiPath: "/api/campus-capitalist",
     icon: Building2,
-    iconColor: "bg-red-500/20 text-red-400",
+    iconColor: "bg-red-500/20 text-red-500",
   },
   {
     id: "ado-shuffle",
@@ -103,7 +101,7 @@ const MODULES: EventModule[] = [
     desc: "Media Property Marketing Event",
     apiPath: "/api/ado-shuffle",
     icon: Megaphone,
-    iconColor: "bg-green-500/20 text-green-400",
+    iconColor: "bg-green-500/20 text-green-500",
   },
   {
     id: "dealroom-escape",
@@ -111,11 +109,12 @@ const MODULES: EventModule[] = [
     desc: "Luxury Property Escape Room Event",
     apiPath: "/api/dealroom-escape",
     icon: Gamepad2,
-    iconColor: "bg-purple-500/20 text-purple-400",
+    iconColor: "bg-purple-500/20 text-purple-500",
   },
 ];
 
 /* ================= PAGE ================= */
+
 export default function AdminModulesPage() {
   const [view, setView] = useState<View>("EVENTS");
   const [selectedEvent, setSelectedEvent] = useState<MainEvent | null>(null);
@@ -123,7 +122,6 @@ export default function AdminModulesPage() {
     null,
   );
 
-  const [search, setSearch] = useState("");
   const [registrations, setRegistrations] = useState<RegistrationRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -133,7 +131,7 @@ export default function AdminModulesPage() {
     setError("");
     setRegistrations([]);
     try {
-      const res = await axios.get(`${API_BASE}${module.apiPath}/all`);
+      const res = await adminApi.get(`${EIC_API_URL}${module.apiPath}/all`);
       // Adapt based on backend response structure
       const responseBody = res.data as { data?: unknown[] } | unknown[];
       const data =
@@ -149,111 +147,126 @@ export default function AdminModulesPage() {
       }
     } catch (err: unknown) {
       console.error(err);
-      setError("Failed to fetch registrations from the backend.");
+      const e = err as {
+        response?: { data?: { message?: string; error?: string } };
+        message?: string;
+      };
+      const msg =
+        e?.response?.data?.message ??
+        e?.response?.data?.error ??
+        e?.message ??
+        "Failed to fetch registrations from the backend.";
+      setError(msg);
     } finally {
       setLoading(false);
     }
   };
 
-  const filteredRegistrations = useMemo(() => {
-    if (!search.trim()) return registrations;
-    const lowerSearch = search.toLowerCase();
-    return registrations.filter((r) => {
-      const recordString = JSON.stringify(r).toLowerCase();
-      return recordString.includes(lowerSearch);
-    });
-  }, [search, registrations]);
-
-  const exportExcel = () => {
-    if (filteredRegistrations.length === 0) return;
-
-    // Determine the max number of members across all registrations
-    const maxMembers = Math.max(
-      ...filteredRegistrations.map((r) => (r.members ? r.members.length : 0)),
-      0,
-    );
-
-    // Define the exact column header order
-    const header: string[] = ["ID", "Branch", "Contact Email"];
-
-    // Collect all unique "other" keys dynamically (like createdAt, etc.)
+  const registrationColumns = useMemo<
+    DataTableColumn<RegistrationRecord>[]
+  >(() => {
+    const baseIds = ["id", "branch", "contactEmail", "members"];
     const otherKeys = new Set<string>();
-    filteredRegistrations.forEach((r) => {
+    registrations.forEach((r) => {
       Object.keys(r).forEach((k) => {
         if (
-          !["id", "branch", "contactEmail", "members"].includes(k) &&
-          typeof r[k] !== "object"
+          !baseIds.includes(k) &&
+          (r[k] === null || typeof r[k] !== "object")
         ) {
           otherKeys.add(k);
         }
       });
     });
 
-    const otherKeysArray = Array.from(otherKeys);
-    header.push(...otherKeysArray);
-
-    // Add member columns to header in a rigid order
-    for (let i = 1; i <= maxMembers; i++) {
-      header.push(`Member ${i} Name`);
-      header.push(`Member ${i} Role`);
-      header.push(`Member ${i} Year`);
-      header.push(`Member ${i} Phone`);
-    }
-
-    // Flatten data for Excel strictly according to header
-    const flattened = filteredRegistrations.map((r) => {
-      const flat: Record<string, unknown> = {
-        ID: r.id ?? "",
-        Branch: r.branch ?? "",
-        "Contact Email": r.contactEmail ?? "",
-      };
-
-      // Add "other" fields (ensuring dates format properly)
-      otherKeysArray.forEach((k) => {
-        let val = r[k] ?? "";
-        if (typeof val === "string" && /^\d{4}-\d{2}-\d{2}T/.test(val)) {
-          const date = new Date(val);
-          if (!isNaN(date.getTime())) {
-            val = new Intl.DateTimeFormat("en-IN", {
-              dateStyle: "medium",
-              timeStyle: "short",
-            }).format(date);
-          }
-        }
-        flat[k] = val;
-      });
-
-      // Initialize and populate all member columns
-      for (let i = 1; i <= maxMembers; i++) {
-        flat[`Member ${i} Name`] = "";
-        flat[`Member ${i} Role`] = "";
-        flat[`Member ${i} Year`] = "";
-        flat[`Member ${i} Phone`] = "";
-
-        if (r.members?.[i - 1]) {
-          const m = r.members[i - 1];
-          flat[`Member ${i} Name`] = m?.name ?? "";
-          flat[`Member ${i} Role`] = m?.role ?? "";
-          flat[`Member ${i} Year`] = m?.year ?? "";
-          flat[`Member ${i} Phone`] = m?.phone ?? "";
+    const formatValue = (val: unknown) => {
+      if (val === null || val === undefined) return "";
+      if (typeof val === "string" && /^\d{4}-\d{2}-\d{2}T/.test(val)) {
+        const date = new Date(val);
+        if (!isNaN(date.getTime())) {
+          return new Intl.DateTimeFormat("en-IN", {
+            dateStyle: "medium",
+            timeStyle: "short",
+          }).format(date);
         }
       }
+      if (typeof val === "string") return val;
+      if (typeof val === "number" || typeof val === "boolean") {
+        return String(val);
+      }
+      return "";
+    };
 
-      return flat;
-    });
-
-    const ws = XLSX.utils.json_to_sheet(flattened, { header });
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Registrations");
-    XLSX.writeFile(wb, `${selectedModule?.name ?? "Event"}_Registrations.xlsx`);
-  };
+    return [
+      {
+        id: "branch",
+        header: "Branch",
+        value: (r) => r.branch ?? "",
+        render: (r) => (
+          <span className="font-semibold text-blue-400">{r.branch || "—"}</span>
+        ),
+      },
+      {
+        id: "contactEmail",
+        header: "Contact Email",
+        value: (r) => r.contactEmail ?? "",
+        render: (r) =>
+          r.contactEmail ? (
+            <a
+              href={`mailto:${r.contactEmail}`}
+              className="text-blue-400 hover:underline"
+            >
+              {r.contactEmail}
+            </a>
+          ) : (
+            "—"
+          ),
+      },
+      ...[...otherKeys].map<DataTableColumn<RegistrationRecord>>((key) => ({
+        id: `field-${key}`,
+        header: key,
+        value: (r) => formatValue(r[key]),
+      })),
+      {
+        id: "members",
+        header: "Team Members",
+        value: (r) =>
+          (r.members ?? [])
+            .map((m) =>
+              [m.name, m.role, m.year ? `Year ${m.year}` : "", m.phone]
+                .filter(Boolean)
+                .join(" · "),
+            )
+            .join("; "),
+        render: (r) => {
+          const members = r.members ?? [];
+          if (members.length === 0) return "—";
+          return (
+            <div className="space-y-1">
+              {members.map((m, i) => (
+                <div key={i} className="text-xs">
+                  <span className="font-semibold text-white/90">{m.name}</span>
+                  {Boolean(m.role ?? m.year ?? m.phone) && (
+                    <span className="text-white/50">
+                      {" — "}
+                      {[m.role, m.year ? `Year ${m.year}` : "", m.phone]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          );
+        },
+      },
+    ];
+  }, [registrations]);
 
   return (
     <div className="flex min-h-screen bg-gradient-to-br from-[#0b1220] to-[#060b16] text-white">
-      <AdminNavigation active="modules" mobileMenu={false} />
-
-      <main className="w-full flex-1 space-y-3 overflow-x-hidden px-3 py-3 pt-20 sm:space-y-4 sm:px-4 sm:py-4 sm:pt-24 md:space-y-6 md:px-6 md:py-6 lg:ml-64 lg:px-8 lg:pt-0">
+      <main className="admin-main min-w-0 flex-1 space-y-3 overflow-x-hidden px-3 py-3 pt-20 sm:space-y-4 sm:px-4 sm:py-4 sm:pt-24 md:space-y-6 md:px-6 md:py-6 lg:px-8 lg:pt-0">
         {/* ================= EVENTS ================= */}
+
         {view === "EVENTS" && (
           <>
             <div className="space-y-1 sm:space-y-2">
@@ -307,6 +320,7 @@ export default function AdminModulesPage() {
         )}
 
         {/* ================= MODULES ================= */}
+
         {view === "MODULES" &&
           selectedEvent &&
           (!API_CONFIGURED ? (
@@ -336,7 +350,7 @@ export default function AdminModulesPage() {
                   time.
                 </p>
                 <p className="max-w-md text-sm text-white/60">
-                  Please contact the{" "}
+                  Please contact the
                   <span className="font-semibold text-blue-400">
                     Technical Team
                   </span>{" "}
@@ -351,7 +365,8 @@ export default function AdminModulesPage() {
                   <button
                     onClick={() => {
                       setView("EVENTS");
-                      setSelectedEvent(null);
+
+                      setSelectedModule(null);
                     }}
                     className="rounded-lg border border-white/10 bg-[#1a2238] p-2 text-white/60 transition-colors hover:border-white/20 hover:text-white"
                   >
@@ -376,7 +391,7 @@ export default function AdminModulesPage() {
                       onClick={() => {
                         setSelectedModule(m);
                         setView("RESPONSES");
-                        setSearch("");
+
                         void fetchRegistrations(m);
                       }}
                       className="flex h-full min-h-[180px] flex-col rounded-lg border border-white/10 bg-[#1a2238] p-5 text-left shadow-lg transition-colors hover:border-white/20 focus:ring-2 focus:ring-blue-500"
@@ -407,6 +422,7 @@ export default function AdminModulesPage() {
           ))}
 
         {/* ================= RESPONSES (Registrations) ================= */}
+
         {view === "RESPONSES" && selectedModule && (
           <>
             <div className="mb-4 flex flex-col justify-between gap-3 sm:mb-6 sm:flex-row sm:items-center">
@@ -414,7 +430,7 @@ export default function AdminModulesPage() {
                 <button
                   onClick={() => {
                     setView("MODULES");
-                    setSearch("");
+
                     setSelectedModule(null);
                   }}
                   className="rounded-lg border border-white/10 bg-[#1a2238] p-2 text-white/60 transition-colors hover:border-white/20 hover:text-white lg:hidden"
@@ -430,7 +446,7 @@ export default function AdminModulesPage() {
               <button
                 onClick={() => {
                   setView("MODULES");
-                  setSearch("");
+
                   setSelectedModule(null);
                 }}
                 className="hidden flex-shrink-0 items-center gap-1 rounded border border-white/10 bg-[#1a2238] px-3 py-2 text-sm text-white/60 transition-colors hover:border-white/20 hover:text-white lg:flex"
@@ -440,206 +456,27 @@ export default function AdminModulesPage() {
               </button>
             </div>
 
-            <div className="mb-3 flex flex-col gap-2 sm:mb-4 sm:flex-row sm:gap-3">
-              <div className="relative w-full">
-                <Search
-                  className="absolute top-2.5 left-3 text-white/40"
-                  size={16}
-                />
-                <input
-                  placeholder="Filter registrations (Global JSON text search)..."
-                  className="w-full rounded-lg border border-white/20 bg-[#0f172a] py-2 pr-3 pl-9 text-xs focus:ring-2 focus:ring-blue-500 sm:text-sm"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </div>
-
-              <button
-                onClick={exportExcel}
-                disabled={filteredRegistrations.length === 0}
-                className="flex flex-shrink-0 items-center justify-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-xs font-medium transition-colors hover:bg-green-700 disabled:bg-gray-700 sm:text-sm"
-              >
-                <Download size={16} />
-                <span>Export to CSV</span>
-              </button>
-            </div>
-
-            {loading ? (
-              <div className="flex items-center justify-center py-20">
-                <Loader2 className="animate-spin text-blue-500" size={40} />
-              </div>
-            ) : error ? (
+            {error ? (
               <div className="rounded-lg border border-red-500/20 bg-red-500/10 py-10 text-center text-red-500">
                 <p>{error}</p>
                 <button
-                  onClick={() => fetchRegistrations(selectedModule)}
+                  onClick={() => void fetchRegistrations(selectedModule)}
                   className="mt-4 rounded bg-red-500/20 px-4 py-2 text-sm text-red-300 hover:bg-red-500/30"
                 >
                   Retry Connection
                 </button>
               </div>
-            ) : filteredRegistrations.length > 0 ? (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <div className="col-span-full mb-2 border-b border-white/10 pb-2">
-                  <p className="text-sm font-semibold text-white/70">
-                    Total Registrations: {filteredRegistrations.length}
-                  </p>
-                </div>
-                {/* Structured Cards */}
-                {filteredRegistrations.map((doc, idx) => {
-                  const { id, branch, contactEmail, members, ...otherFields } =
-                    doc;
-
-                  // Filter out unwanted internal fields like createdAt or updatedAt if desired, but here we just render them
-                  // if they exist
-                  return (
-                    <div
-                      key={id || idx}
-                      className="relative flex flex-col gap-4 overflow-hidden rounded-lg border border-white/10 bg-[#1a2238] p-5 shadow-lg"
-                    >
-                      <div className="absolute top-0 left-0 h-full w-1 rounded-l-lg bg-blue-500" />
-
-                      {/* Header */}
-                      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/5 pb-3">
-                        <div>
-                          <p className="mb-1 text-[10px] tracking-widest text-white/40 uppercase">
-                            Registration #{idx + 1}
-                          </p>
-                          <h3 className="text-lg font-bold text-white">
-                            <span className="text-blue-400">{branch}</span>
-                          </h3>
-                        </div>
-                        {id && (
-                          <span className="max-w-[150px] truncate rounded border border-white/10 bg-white/5 px-2.5 py-1 font-mono text-[10px] break-all text-white/50 sm:max-w-none">
-                            {id}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Info Grid */}
-                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                          <p className="mb-1 text-[10px] font-semibold text-white/40 uppercase">
-                            Contact Email
-                          </p>
-                          <a
-                            href={`mailto:${contactEmail}`}
-                            className="text-sm text-blue-400 hover:underline"
-                          >
-                            {contactEmail}
-                          </a>
-                        </div>
-
-                        {Object.keys(otherFields).length > 0 && (
-                          <div className="col-span-full mt-2">
-                            <p className="mb-2 text-[10px] font-semibold text-white/40 uppercase">
-                              Other Details
-                            </p>
-                            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                              {Object.entries(otherFields).map(([key, val]) => {
-                                // Ignore objects or arrays for simple rendering
-                                if (val !== null && typeof val === "object")
-                                  return null;
-
-                                let displayValue = String(val);
-                                // Format dates nicely if they are valid ISO date strings
-                                if (
-                                  typeof val === "string" &&
-                                  /^\d{4}-\d{2}-\d{2}T/.test(val)
-                                ) {
-                                  const date = new Date(val);
-                                  if (!isNaN(date.getTime())) {
-                                    displayValue = new Intl.DateTimeFormat(
-                                      "en-IN",
-                                      {
-                                        dateStyle: "medium",
-                                        timeStyle: "short",
-                                      },
-                                    ).format(date);
-                                  }
-                                }
-
-                                return (
-                                  <div
-                                    key={key}
-                                    className="flex flex-col justify-center rounded bg-black/20 p-2.5"
-                                  >
-                                    <p className="mb-0.5 truncate text-[10px] font-semibold text-white/40 uppercase">
-                                      {key}
-                                    </p>
-                                    <p className="text-sm font-medium break-words text-white/90">
-                                      {displayValue}
-                                    </p>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Members */}
-                      {members &&
-                        Array.isArray(members) &&
-                        members.length > 0 && (
-                          <div className="mt-2">
-                            <p className="mb-2 text-[10px] font-semibold text-white/40 uppercase">
-                              Team Members ({members.length})
-                            </p>
-                            <div className="flex flex-col gap-2">
-                              {members.map((m, mIdx) => (
-                                <div
-                                  key={mIdx}
-                                  className="flex flex-wrap items-center justify-between gap-3 rounded border border-white/10 bg-white/5 p-3"
-                                >
-                                  <div className="min-w-[120px]">
-                                    <p className="text-sm font-semibold text-white/90">
-                                      {m.name}
-                                    </p>
-                                    {m.role && (
-                                      <p className="mt-0.5 text-[10px] tracking-wide text-blue-400 uppercase">
-                                        {m.role}
-                                      </p>
-                                    )}
-                                  </div>
-                                  <div className="flex flex-wrap gap-4 text-xs">
-                                    {m.year !== undefined && (
-                                      <div>
-                                        <span className="text-white/40">
-                                          Year:
-                                        </span>{" "}
-                                        <span className="text-white/80">
-                                          {m.year}
-                                        </span>
-                                      </div>
-                                    )}
-                                    {m.phone && (
-                                      <div>
-                                        <span className="text-white/40">
-                                          Phone:
-                                        </span>{" "}
-                                        <span className="text-white/80">
-                                          {m.phone}
-                                        </span>
-                                      </div>
-                                    )}
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                    </div>
-                  );
-                })}
-              </div>
             ) : (
-              <div className="rounded-lg border border-white/10 bg-[#1a2238]/50 py-12 text-center">
-                <Database size={40} className="mx-auto mb-3 text-white/20" />
-                <p className="text-sm text-white/60">
-                  No registration records found for this module.
-                </p>
-              </div>
+              <DataTable
+                columns={registrationColumns}
+                rows={registrations}
+                getRowId={(r, index) => r.id ?? String(index)}
+                loading={loading}
+                searchPlaceholder="Filter registrations..."
+                searchText={(r) => JSON.stringify(r)}
+                emptyMessage="No registration records found for this module."
+                exportFileName={`${selectedModule.name}_Registrations.csv`}
+              />
             )}
           </>
         )}

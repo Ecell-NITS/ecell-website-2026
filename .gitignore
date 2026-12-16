@@ -5,7 +5,7 @@
 /.pnp
 .pnp.js
 
-
+/Docs/
 # testing
 /coverage
 
@@ -51,3 +51,4 @@ READMEJuganta.md
 
 # clerk configuration (can include secrets)
 /.clerk/
+/Docs/

@@ -10,6 +10,7 @@ import api from "@/lib/axios";
 import apiBase from "@/lib/api";
 import toast from "react-hot-toast";
 import { useAuth } from "@/context/AuthContext";
+import { DEPARTMENTS, DEPARTMENT_LABELS } from "@/lib/departments";
 
 export interface User {
   id: string;
@@ -22,6 +23,7 @@ export interface User {
   github: string;
   bio: string;
   role: string;
+  department?: string | null;
 }
 
 interface EditProfileClientProps {
@@ -40,6 +42,7 @@ export function EditProfileClient({ initialUser }: EditProfileClientProps) {
   const [linkedin, setLinkedin] = useState(initialUser?.linkedin ?? "");
   const [github, setGithub] = useState(initialUser?.github ?? "");
   const [picture, setPicture] = useState(initialUser?.picture ?? "");
+  const [department, setDepartment] = useState(initialUser?.department ?? "");
   const { refreshUser } = useAuth();
   const { user } = useAuth();
   // Removed unused: isAdmin
@@ -63,6 +66,7 @@ export function EditProfileClient({ initialUser }: EditProfileClientProps) {
         setLinkedin(user.linkedin ?? "");
         setGithub(user.github ?? "");
         setPicture(user.picture ?? "");
+        setDepartment(user.department ?? "");
       } catch {
         toast.error("Failed to load profile");
       }
@@ -92,6 +96,7 @@ export function EditProfileClient({ initialUser }: EditProfileClientProps) {
       }
       const payload: Record<string, string> = {
         name: nameInput,
+        department,
         bio,
         facebook,
         instagram,
@@ -262,6 +267,27 @@ export function EditProfileClient({ initialUser }: EditProfileClientProps) {
                     disabled={!isAdmin}
                   />
                 </div> */}
+                <div className="space-y-3 md:col-span-2">
+                  <label
+                    className="text-xs font-bold tracking-widest text-gray-500 uppercase"
+                    htmlFor="department"
+                  >
+                    Department
+                  </label>
+                  <select
+                    className="block w-full rounded-2xl border border-white/10 bg-[#111722] px-6 py-4 text-white transition-all focus:border-blue-500 focus:bg-white/10 focus:outline-none"
+                    id="department"
+                    value={department}
+                    onChange={(e) => setDepartment(e.target.value)}
+                  >
+                    <option value="">Not selected</option>
+                    {DEPARTMENTS.map((code) => (
+                      <option key={code} value={code}>
+                        {code} — {DEPARTMENT_LABELS[code]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 <div className="space-y-3 md:col-span-2">
                   <label
                     className="text-xs font-bold tracking-widest text-gray-500 uppercase"

@@ -11,7 +11,7 @@ import Image from "next/image";
 import api from "@/lib/axios";
 
 import { Skeleton } from "@/components/ui/skeleton";
-import { blogSlug } from "@/lib/utils";
+import { blogHref } from "@/lib/utils";
 import {
   FaFacebook,
   FaInstagram,
@@ -98,6 +98,11 @@ export function DashboardClientWrapper({}: DashboardClientWrapperProps) {
   const publishedBlogs = myBlogs.filter((b) => b.isAccepted === true);
   const provisionalBlogs = myBlogs.filter((b) => b.isAccepted !== true);
 
+  // user.picture can be an empty string. Next.js Image needs a real src.
+  let profilePicture = "/profile_picture_holder.webp";
+  const picture = user?.picture?.trim();
+  if (picture) profilePicture = picture;
+
   if (loading) {
     return (
       <main className="relative flex min-h-screen flex-col">
@@ -128,7 +133,7 @@ export function DashboardClientWrapper({}: DashboardClientWrapperProps) {
                 <div className="group relative shrink-0">
                   <div className="relative size-40 cursor-pointer overflow-hidden rounded-full border-4 border-blue-500 bg-[#111722] shadow-[0_0_30px_rgba(59,130,246,0.5)] transition-transform hover:scale-105 md:size-48">
                     <Image
-                      src={user?.picture ?? "/profile_picture_holder.webp"}
+                      src={profilePicture}
                       alt="Profile"
                       className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
                       width={192}
@@ -396,14 +401,13 @@ function BlogGrid({
   return (
     <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
       {blogs.map((blog, index) => {
-        const coverImg =
-          blog.topicPic ??
+        // topicPic can be an empty string. Next.js Image needs a real src.
+        let coverImg =
           "https://images.unsplash.com/photo-1488190211105-8b0e65b80b4e?auto=format&q=80&w=600";
+        const picture = blog.topicPic?.trim();
+        if (picture) coverImg = picture;
         const tags = blog.tag ? blog.tag.split(",").map((t) => t.trim()) : [];
-        const blogLink =
-          variant === "provisional"
-            ? `/blog/draft/${blog.id}`
-            : `/blog/${blogSlug(blog.title ?? "")}`;
+        const blogLink = blogHref(blog);
 
         return (
           <div

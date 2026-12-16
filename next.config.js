@@ -38,7 +38,7 @@ const config = {
 
   // Security & caching headers
   async headers() {
-    return [
+    const rules = [
       {
         // Apply security headers to all routes
         source: "/(.*)",
@@ -81,7 +81,12 @@ const config = {
           },
         ],
       },
-      {
+    ];
+
+    // Only in production: chunk URLs are not hashed in dev, so a long cache
+    // keeps the browser on old code. That hid a changed env var.
+    if (process.env.NODE_ENV === "production") {
+      rules.push({
         source: "/_next/static/(.*)",
         headers: [
           {
@@ -89,8 +94,10 @@ const config = {
             value: "public, max-age=31536000, immutable",
           },
         ],
-      },
-    ];
+      });
+    }
+
+    return rules;
   },
 };
 

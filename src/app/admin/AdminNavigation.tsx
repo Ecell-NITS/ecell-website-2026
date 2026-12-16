@@ -9,6 +9,7 @@ import {
   Layers,
   LayoutDashboard,
   LogOut,
+  Mail,
   Menu,
   MessageSquare,
   Users,
@@ -53,6 +54,13 @@ const NAV_ITEMS: NavItem[] = [
     label: "Blogs",
     href: "/admin/blogs",
     icon: FileText,
+    roles: ADMIN_ROLES,
+  },
+  {
+    id: "email",
+    label: "Email",
+    href: "/admin/email",
+    icon: Mail,
     roles: ADMIN_ROLES,
   },
   {

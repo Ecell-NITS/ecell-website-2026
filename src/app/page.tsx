@@ -1,15 +1,9 @@
 import Background from "../components/Landing/Background";
 import Navbar from "../components/Landing/Navbar";
 import Hero from "../components/Landing/Hero";
-import Partners from "../components/Landing/Partners";
-import About from "../components/Landing/About";
-import Events from "../components/Landing/Events";
-import Testimonials from "../components/Landing/Testimonials";
 import ContactForm from "../components/Landing/ContactForm";
+import FigmaSections from "../components/Landing/FigmaSections";
 import Footer from "../components/Landing/Footer";
-import Speakers from "~/components/Speakers";
-import DirectorsMessage from "~/components/DirectorsMessage";
-import FaqSection from "~/components/FaqSection";
 
 export default function Page() {
   return (
@@ -18,12 +12,7 @@ export default function Page() {
       <Navbar />
       <div className="relative z-10 flex flex-col pt-0 lg:pt-20">
         <Hero />
-        <Partners />
-        <About />
-        <Events />
-        <Speakers />
-        <DirectorsMessage />
-        <Testimonials />
+        <FigmaSections />
         <ContactForm />
         <Footer />
       </div>

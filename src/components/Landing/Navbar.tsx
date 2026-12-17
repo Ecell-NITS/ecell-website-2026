@@ -19,6 +19,7 @@ const NAV_LINKS: readonly NavLink[] = [
   { name: "HOME", href: "/" },
   // Blog posts live under /blog/<slug>, the list page is /blogs.
   { name: "BLOGS", href: "/blogs", alsoActiveOn: ["/blog"] },
+  // { name: "RECRUITMENT", href: "/recruitment" },
   { name: "EVENTS", href: "/initiatives" },
   { name: "GALLERY", href: "/gallery" },
   { name: "TEAM", href: "/team" },
